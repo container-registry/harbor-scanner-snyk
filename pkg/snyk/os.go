@@ -13,13 +13,17 @@ import (
 // maxOSRelease bounds the size of an os-release file.
 const maxOSRelease = 64 << 10
 
-// OS is a distribution that Snyk supports. Only ReadOS makes one; the zero
-// value stands for an unknown OS.
+// OS is a distribution that Snyk supports, or noDistribution. Only ReadOS makes
+// one; the zero value stands for an unknown OS.
 type OS struct {
 	id, version string
 }
 
 func (o OS) String() string { return o.id + " " + o.version }
+
+// noDistribution is the OS of an image without OS data, such as one that has only
+// a Go binary. Snyk can still find applications in it.
+var noDistribution = OS{id: "no", version: "distribution"}
 
 // The CLI reads the file with the same rules: the first match counts, and only
 // double quotes are removed. A file that a shell reads in another way must not
@@ -29,12 +33,19 @@ var (
 	versionLine = regexp.MustCompile(`(?m)^VERSION_ID=(.+)$`)
 )
 
+// osData matches the files in which the CLI looks for the distribution or its
+// packages, and the directories of the package databases.
+var osData = regexp.MustCompile(`^/(etc/(os-release|lsb-release|debian_version|(alpine|redhat|oracle|centos)-release)|` +
+	`usr/lib/os-release|(usr/)?lib/apk/db(/.*)?|var/lib/(dpkg|rpm|chisel)(/.*)?|usr/lib/sysimage/rpm(/.*)?)$`)
+
 // ReadOS finds the distribution of an image in its files. rootfs is a tar stream
-// of the final file system: the layers are merged and have no whiteouts. It is
-// an error if the distribution is not known or not supported by Snyk, because
-// Snyk then reports no vulnerabilities whatever the image contains.
+// of the final file system: the layers are merged and have no whiteouts. An image
+// without any OS data has noDistribution. In other cases it is an error if the
+// distribution is not known or not supported by Snyk, because Snyk then reports
+// no vulnerabilities whatever packages the image contains.
 func ReadOS(rootfs io.Reader) (OS, error) {
 	var etc, usrLib string
+	hasOSData := false
 	for tr := tar.NewReader(rootfs); ; {
 		header, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -43,8 +54,10 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 		if err != nil {
 			return OS{}, &ScanError{"the files of the image cannot be read", err}
 		}
+		name := path.Clean("/" + header.Name)
+		hasOSData = hasOSData || osData.MatchString(name)
 		var target *string
-		switch path.Clean("/" + header.Name) {
+		switch name {
 		case "/etc/os-release":
 			target = &etc
 		case "/usr/lib/os-release":
@@ -63,6 +76,9 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 		*target = string(content)
 	}
 
+	if !hasOSData {
+		return noDistribution, nil
+	}
 	content := etc
 	if content == "" {
 		content = usrLib

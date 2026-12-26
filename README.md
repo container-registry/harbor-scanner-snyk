@@ -11,6 +11,11 @@ Harbor Scanner Adapter for Snyk
 
 <!-- The shortest useful example. -->
 
+## Limits
+
+The report of an image without a Linux distribution, such as one that has only a Go binary, covers the applications that
+the Snyk CLI recognizes, and a binary that the CLI cannot read goes unnoticed.
+
 ## Development
 
 ```bash

@@ -90,6 +90,38 @@ func TestParseResult(t *testing.T) {
 	}
 }
 
+// An image without OS data needs an application in the result.
+func TestParseResultWithoutOS(t *testing.T) {
+	const app = `{"ok":true,"packageManager":"gomodules","targetFile":"/app","vulnerabilities":[]}`
+	for name, tc := range map[string]struct {
+		output, reason string // no reason: accepted
+	}{
+		"application":            {`{"ok":true,"packageManager":"linux","vulnerabilities":[],"applications":[` + app + `]}`, ""},
+		"nothing recognised":     {`{"ok":true,"packageManager":"linux","vulnerabilities":[]}`, "Snyk has no data for this kind of image"},
+		"empty list":             {`{"ok":true,"packageManager":"linux","vulnerabilities":[],"applications":[]}`, "Snyk has no data for this kind of image"},
+		"broken application":     {`{"ok":true,"packageManager":"linux","vulnerabilities":[],"applications":[{"ok":true}]}`, "the Snyk CLI did not return a complete result"},
+		"packages of unknown OS": {`{"ok":true,"packageManager":"apk","vulnerabilities":[],"applications":[` + app + `]}`, "the Linux distribution of the image is not known"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, err := ParseResult([]byte(tc.output), noDistribution)
+			if tc.reason == "" {
+				require.NoError(t, err)
+				assert.Len(t, result.Applications, 1)
+				return
+			}
+			assertUserError(t, err)
+			assert.Nil(t, result)
+			var scanErr *ScanError
+			require.ErrorAs(t, err, &scanErr)
+			assert.Equal(t, tc.reason, scanErr.Reason)
+		})
+	}
+	t.Run("a distribution without packages is refused", func(t *testing.T) {
+		_, err := ParseResult([]byte(`{"ok":true,"packageManager":"linux","vulnerabilities":[],"applications":[`+app+`]}`), alpine)
+		assertUserError(t, err)
+	})
+}
+
 // Every shorter part of a result must fail.
 func TestParseResultCutOff(t *testing.T) {
 	path, err := fakesnyk.CLI(t.TempDir(), fakesnyk.CLIClean)
