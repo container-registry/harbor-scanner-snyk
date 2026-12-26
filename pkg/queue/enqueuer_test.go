@@ -13,6 +13,7 @@ import (
 
 	"github.com/container-registry/harbor-scanner-snyk/pkg/etc"
 	"github.com/container-registry/harbor-scanner-snyk/pkg/harbor"
+	v1 "github.com/container-registry/harbor-scanner-snyk/pkg/http/api/v1"
 	"github.com/container-registry/harbor-scanner-snyk/pkg/job"
 	redisstore "github.com/container-registry/harbor-scanner-snyk/pkg/persistence/redis"
 )
@@ -20,6 +21,8 @@ import (
 const testStream = "test:queue:stream:v1:scan_artifact"
 
 var testConfig = etc.JobQueue{Namespace: "test:queue", WorkerConcurrency: 1}
+
+var _ v1.Enqueuer = (*Enqueuer)(nil)
 
 // testQueue is a queue on an in-memory Redis server.
 type testQueue struct {
