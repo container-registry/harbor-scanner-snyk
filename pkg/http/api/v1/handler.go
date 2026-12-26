@@ -84,7 +84,8 @@ func (h *handler) publicRoutes() []route {
 // NewHandler returns the handler for all routes of the adapter.
 func NewHandler(options Options) (http.Handler, error) {
 	if options.Refusals == nil || options.Ready == nil ||
-		options.Enqueuer == nil || options.Store == nil || options.Scanner.Version == "" {
+		options.Enqueuer == nil || options.Store == nil ||
+		options.Scanner.Name == "" || options.Scanner.Vendor == "" || options.Scanner.Version == "" {
 		return nil, errors.New("the API handler needs all of its options")
 	}
 	h := &handler{Options: options}
