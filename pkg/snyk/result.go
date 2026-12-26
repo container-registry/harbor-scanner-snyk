@@ -53,10 +53,11 @@ type project struct {
 
 // ParseResult returns the result in the output of the CLI for an image with the
 // given OS. It does not need the exit code: only a complete JSON document with a
-// result for each project counts. An unknown OS is an error.
+// result for each project counts. An unknown OS is an error. An image without a
+// distribution needs at least one application in the result.
 func ParseResult(output []byte, os OS) (*Result, error) {
 	if os == (OS{}) {
-		return nil, &ScanError{"the Linux distribution of the image is not known", nil}
+		return nil, unknownOS()
 	}
 	var raw struct {
 		project
@@ -70,7 +71,12 @@ func ParseResult(output []byte, os OS) (*Result, error) {
 		return nil, err
 	}
 	// Without a package database, the CLI sends an empty list and calls it "linux".
-	if !slices.Contains([]string{"apk", "deb", "rpm"}, base.PackageManager) {
+	switch {
+	case os == noDistribution && base.PackageManager != "linux":
+		return nil, unknownOS()
+	case os == noDistribution && len(raw.Applications) == 0:
+		return nil, &ScanError{"Snyk has no data for this kind of image", nil}
+	case os != noDistribution && !slices.Contains([]string{"apk", "deb", "rpm"}, base.PackageManager):
 		return nil, &ScanError{"Snyk found no operating system packages in the image", nil}
 	}
 	result := &Result{Project: base}
@@ -94,6 +100,10 @@ func (p project) check() (Project, error) {
 		return Project{}, incomplete(errors.New("not ok, but no vulnerabilities"))
 	}
 	return Project{p.TargetFile, p.PackageManager, *p.Vulnerabilities}, nil
+}
+
+func unknownOS() error {
+	return &ScanError{"the Linux distribution of the image is not known", nil}
 }
 
 func incomplete(err error) error {
