@@ -1,6 +1,7 @@
 package snyk
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -39,6 +40,9 @@ var distributions = map[string][]string{
 	"wolfi": nil,
 }
 
+// minor matches what can follow a version of the list, such as .1 or nothing.
+var minor = regexp.MustCompile(`^(\.[0-9]+)*$`)
+
 // supported reports whether the version is one of the list or a minor version
 // of it, such as 3.19.1 of 3.19. A pre-release is not.
 func supported(id, version string) bool {
@@ -51,6 +55,6 @@ func supported(id, version string) bool {
 	}
 	return slices.ContainsFunc(versions, func(v string) bool {
 		rest, ok := strings.CutPrefix(version, v)
-		return ok && (rest == "" || rest[0] == '.' && len(rest) > 1 && strings.Trim(rest[1:], "0123456789.") == "")
+		return ok && minor.MatchString(rest)
 	})
 }
