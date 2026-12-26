@@ -1,6 +1,6 @@
-# {{REPO_NAME}}
+# harbor-scanner-snyk
 
-{{REPO_DESCRIPTION}}
+Harbor Scanner Adapter for Snyk
 
 ## Commands
 
@@ -24,11 +24,9 @@ Never inline a build or test command into a workflow. Add it to `Taskfile.yml` a
 - `feat:` and `fix:` pull requests end the description with a `## Release Notes` section: notes when users
   are affected, otherwise `N/A`; a breaking (`!`) pull request always needs notes. At most 550 rendered characters, no headings, no alert boxes. It is shown
   under the pull request's entry in the release; criteria in `CONTRIBUTING.md`, "Release Notes".
-<!-- pack:chart:start -->
 - Two release lines: the app (`vX.Y.Z`) and the chart in `deploy/chart` (`chart-vX.Y.Z`), each with its own
   config in `.release-please/`, changelog and release PR. Scope chart-only changes `(chart)` and keep them
   inside `deploy/chart`; `task helm:ci` is the chart's whole gate.
-<!-- pack:chart:end -->
 - Do not hand-edit `CHANGELOG.md`, and never push a `v*` tag by hand. release-please owns both.
 
 ## Things that will waste your time if you do not know them

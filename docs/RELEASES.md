@@ -6,7 +6,6 @@ repository squash-merges, so the pull request title is the commit release-please
 
 Release state is defined by conventional commits on `main`, the config and manifest in `.release-please/`, `version.txt` and `CHANGELOG.md`. The directory is itself in `exclude-paths`, so a commit confined to it does not contribute to a release, and a second release line can exclude it the same way.
 
-<!-- pack:chart:start -->
 There are **two independent release lines**, each with its own release-please instance, config, manifest,
 changelog and tag namespace, both driven by the same `Release Please` workflow on every push to `main`:
 
@@ -21,7 +20,6 @@ release does not republish the chart by itself. They are linked in one direction
 rewrites through the `# x-release-please-version` marker on that line; the chart line owns `version`. Because the app release commit touches `Chart.yaml` and `chore` is visible in the chart changelog,
 every app release also opens or refreshes the chart release pull request with a `release X.Y.Z` entry, and
 merging that publishes a chart whose default image is the new app.
-<!-- pack:chart:end -->
 
 ## How It Works
 
@@ -31,7 +29,6 @@ merging that publishes a chart whose default image is the new app.
 4. Merging that pull request creates the `vX.Y.Z` tag and GitHub Release. `release-notes.yml` then puts
    each pull request's `## Release Notes` section under its entry in the release (see
    [CONTRIBUTING.md](../CONTRIBUTING.md#release-notes)).
-<!-- pack:chart:start -->
 5. The chart line does the same for commits under `deploy/chart/`: a `chore: release chart X.Y.Z` pull
    request bumps `.release-please/manifest-chart.json`, the chart changelog, `version` in `Chart.yaml` and the
    version in the chart `README.md`; merging it creates `chart-vX.Y.Z` and runs `publish-chart.yml`, which
@@ -39,7 +36,6 @@ merging that publishes a chart whose default image is the new app.
    `CHART_REPOSITORY`, signs it with cosign, pushes `artifacthub-repo.yml` as a sibling OCI artifact and
    appends the install section to the release notes. `release-notes.yml` puts the pull request notes under
    their entries first.
-<!-- pack:chart:end -->
 
 | Commit type | Version bump | Release notes |
 |-------------|--------------|---------------|
@@ -48,7 +44,6 @@ merging that publishes a chart whose default image is the new app.
 | `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer | Major, or minor while the version is below `1.0.0` | Breaking Changes |
 | `perf:`, `revert:`, `docs:`, `refactor:` | Patch | Own section |
 | `ci:`, `chore:`, `build:`, `style:`, `test:` | None on their own | Not shown |
-<!-- pack:chart:start -->
 
 The chart line uses the same table with one difference: `chore:` is visible there, as Miscellaneous, and bumps
 the patch version. That is what carries an app release (`chore: release app X.Y.Z` touches `Chart.yaml`) into a
@@ -59,7 +54,6 @@ release pull requests. Scope chart-only pull requests `feat(chart):` or `fix(cha
 version, and the `Chart Scope Paths` check in `pr-title.yml` fails such a pull request so it is split rather
 than retyped.
 When `exclude-paths` in `config-app.json` changes, update that check's patterns too.
-<!-- pack:chart:end -->
 
 Both columns are set by `changelog-sections` in `.release-please/config-app.json`, and the second drives the first.
 A section marked `hidden: true` contributes no lines to the changelog entry, and release-please skips the
@@ -156,7 +150,6 @@ Each of these cost a debugging session in a repository adopted from this templat
   and with `chore` hidden there the second line sees an empty changelog and opens nothing. Make `chore`
   visible in the dependent line's config.
 
-<!-- pack:chart:start -->
 ## Where the Chart Goes
 
 `publish-chart.yml` pushes to `vars.CHART_REPOSITORY`, an OCI repository path without the chart name. Unset,
@@ -178,7 +171,6 @@ cosign verify <CHART_REPOSITORY>/<name>@<digest> \
 
 The release notes of every `chart-v*` release carry these commands with the real values.
 
-<!-- pack:chart:end -->
 ## The Release Pull Request's Checks Wait for Approval
 
 release-please opens its `chore: release app X.Y.Z` pull request with `GITHUB_TOKEN`, so the actor behind the
@@ -239,7 +231,6 @@ Before merging a release pull request:
 3. `release-as` is absent from `.release-please/config-app.json`.
 4. After the merge, the `Release Please` workflow completes and the release notes end with the verification
    commands.
-<!-- pack:chart:start -->
 
 Before merging a chart release pull request:
 
@@ -248,4 +239,3 @@ Before merging a chart release pull request:
 2. `appVersion` in `Chart.yaml` names an app release that has already been published; after an app release the
    chart changelog lists `release X.Y.Z` under Miscellaneous, which is expected.
 3. `release-as` is absent from `.release-please/config-chart.json`.
-<!-- pack:chart:end -->

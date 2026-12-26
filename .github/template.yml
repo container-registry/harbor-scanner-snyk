@@ -1,0 +1,6 @@
+# Created from container-registry/oss-project-template.
+# Kept so it is possible to ask which repositories carry which version
+# of the template, and which still carry a defect fixed upstream.
+template_repository: container-registry/oss-project-template
+template_commit: 0b3a6b2e4292167a91be0e5956031c397b6d7b03
+bootstrapped_for: container-registry/harbor-scanner-snyk
