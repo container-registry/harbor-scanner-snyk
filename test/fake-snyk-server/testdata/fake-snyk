@@ -1,6 +1,6 @@
 #!/bin/sh
 # A stand-in for the Snyk CLI. The name it is called by picks the behaviour.
-data=$(dirname "$(readlink -f "$0")")
+data=$(dirname "$(readlink "$0")") # CLI in cli.go makes one link with a full path
 case $(basename "$0") in
 clean) cat "$data/cli-clean.json" ;;
 findings) cat "$data/cli-findings.json"; exit 1 ;;
