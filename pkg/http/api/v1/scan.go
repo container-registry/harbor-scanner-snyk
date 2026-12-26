@@ -23,8 +23,9 @@ type Enqueuer interface {
 	Enqueue(ctx context.Context, request harbor.ScanRequest) (id string, err error)
 }
 
-// maxRepositoryLength is the limit of the OCI distribution specification for
-// registry host and repository together.
+// maxRepositoryLength is the limit of common registries and clients for the
+// repository alone. The OCI distribution specification advises registries to stay
+// below it together with the host, but a longer reference is valid.
 const maxRepositoryLength = 255
 
 var (

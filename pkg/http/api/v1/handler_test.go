@@ -77,6 +77,8 @@ func TestRoutes_NeedTheAPIKey(t *testing.T) {
 
 func TestNewHandler_RejectsIncompleteOptions(t *testing.T) {
 	for name, remove := range map[string]func(*Options){
+		"no scanner name":   func(o *Options) { o.Scanner.Name = "" },
+		"no vendor":         func(o *Options) { o.Scanner.Vendor = "" },
 		"no version":        func(o *Options) { o.Scanner.Version = "" },
 		"no refusal log":    func(o *Options) { o.Refusals = nil },
 		"no readiness":      func(o *Options) { o.Ready = nil },

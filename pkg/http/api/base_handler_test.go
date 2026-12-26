@@ -18,6 +18,19 @@ func TestBaseHandler_ReadJSON(t *testing.T) {
 		expectedCode                int
 	}{
 		{name: "valid", body: `{"id":"job"}`},
+		{name: "trailing newline", body: `{"id":"job"}` + "\n"},
+		{
+			name: "second value", body: `{"id":"job"}{"id":"other"}`,
+			expectedCode: http.StatusBadRequest, expectedMessage: "unmarshaling request body: more data after the JSON value",
+		},
+		{
+			name: "trailing text", body: `{"id":"job"} x`,
+			expectedCode: http.StatusBadRequest, expectedMessage: "unmarshaling request body: invalid character 'x' looking for beginning of value",
+		},
+		{
+			name: "too large after the value", body: `{"id":"job"}` + strings.Repeat(" ", MaxRequestBodySize),
+			expectedCode: http.StatusRequestEntityTooLarge, expectedMessage: "request body exceeds 1048576 bytes",
+		},
 		{name: "malformed", body: `{"id":`, expectedCode: http.StatusBadRequest, expectedMessage: "unmarshaling request body: unexpected EOF"},
 		{name: "empty", expectedCode: http.StatusBadRequest, expectedMessage: "unmarshaling request body: EOF"},
 		{
