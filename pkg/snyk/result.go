@@ -1,0 +1,101 @@
+// Package snyk decides whether the output of the Snyk CLI can become a report.
+package snyk
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+)
+
+// ScanError is the reason why a scan has no result.
+type ScanError struct {
+	Reason string // shown to the users of Harbor
+	Err    error  // only for the log, can be nil
+}
+
+func (e *ScanError) Error() string {
+	if e.Err == nil {
+		return e.Reason
+	}
+	return e.Reason + ": " + e.Err.Error()
+}
+
+func (e *ScanError) Unwrap() error { return e.Err }
+
+// UserReason makes the reason the one that the queue shows; see queue.UserError.
+func (e *ScanError) UserReason() string { return e.Reason }
+
+// Retryable is false: another attempt uses up another test of the Snyk plan.
+func (e *ScanError) Retryable() bool { return false }
+
+// Project is the result for the OS packages or for one application.
+type Project struct {
+	TargetFile      string // manifest of an application
+	PackageManager  string
+	Vulnerabilities []json.RawMessage
+}
+
+// Result is a complete result of `snyk container test --json`.
+type Result struct {
+	Project
+	Applications []Project
+}
+
+// project is a Project as the CLI writes it. A pointer is nil if the key is
+// missing or null.
+type project struct {
+	OK              *bool              `json:"ok"`
+	Error           json.RawMessage    `json:"error"`
+	TargetFile      string             `json:"targetFile"`
+	PackageManager  string             `json:"packageManager"`
+	Vulnerabilities *[]json.RawMessage `json:"vulnerabilities"`
+}
+
+// ParseResult returns the result in the output of the CLI for an image with the
+// given OS. It does not need the exit code: only a complete JSON document with a
+// result for each project counts. An unknown OS is an error.
+func ParseResult(output []byte, os OS) (*Result, error) {
+	if os == (OS{}) {
+		return nil, &ScanError{"the Linux distribution of the image is not known", nil}
+	}
+	var raw struct {
+		project
+		Applications []project `json:"applications"`
+	}
+	if err := json.Unmarshal(output, &raw); err != nil {
+		return nil, incomplete(err)
+	}
+	base, err := raw.check()
+	if err != nil {
+		return nil, err
+	}
+	// Without a package database, the CLI sends an empty list and calls it "linux".
+	if !slices.Contains([]string{"apk", "deb", "rpm"}, base.PackageManager) {
+		return nil, &ScanError{"Snyk found no operating system packages in the image", nil}
+	}
+	result := &Result{Project: base}
+	for _, app := range raw.Applications {
+		checked, err := app.check()
+		if err != nil {
+			return nil, err
+		}
+		result.Applications = append(result.Applications, checked)
+	}
+	return result, nil
+}
+
+func (p project) check() (Project, error) {
+	switch {
+	case p.Error != nil:
+		return Project{}, &ScanError{"the Snyk CLI reported an error", nil}
+	case p.OK == nil, p.Vulnerabilities == nil, p.PackageManager == "":
+		return Project{}, incomplete(errors.New("a key is missing"))
+	case !*p.OK && len(*p.Vulnerabilities) == 0:
+		return Project{}, incomplete(errors.New("not ok, but no vulnerabilities"))
+	}
+	return Project{p.TargetFile, p.PackageManager, *p.Vulnerabilities}, nil
+}
+
+func incomplete(err error) error {
+	return &ScanError{"the Snyk CLI did not return a complete result", err}
+}
