@@ -43,7 +43,7 @@ func NewClient(config etc.RedisPool) (*redis.Client, error) {
 
 	switch configURL.Scheme {
 	case "redis", "rediss":
-		return newInstanceClient(config)
+		return newInstanceClient(configURL, config)
 	case "redis+sentinel", "rediss+sentinel":
 		return newSentinelClient(configURL, config)
 	default:
@@ -51,9 +51,15 @@ func NewClient(config etc.RedisPool) (*redis.Client, error) {
 	}
 }
 
-func newInstanceClient(config etc.RedisPool) (*redis.Client, error) {
+func newInstanceClient(configURL *url.URL, config etc.RedisPool) (*redis.Client, error) {
 	// Harbor spells this option idle_timeout_seconds, which go-redis rejects.
-	options, err := redis.ParseURL(strings.ReplaceAll(string(config.URL), "idle_timeout_seconds=", "idle_timeout="))
+	query := configURL.Query()
+	if values, ok := query["idle_timeout_seconds"]; ok {
+		delete(query, "idle_timeout_seconds")
+		query["idle_timeout"] = append(query["idle_timeout"], values...)
+		configURL.RawQuery = query.Encode()
+	}
+	options, err := redis.ParseURL(configURL.String())
 	if err != nil {
 		return nil, fmt.Errorf("invalid redis URL: %w", err)
 	}

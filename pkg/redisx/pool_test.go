@@ -65,6 +65,25 @@ func TestNewClient_Options(t *testing.T) {
 	})
 }
 
+// The credentials can hold the name of the option too.
+func TestNewClient_RenamesOnlyTheTimeoutOption(t *testing.T) {
+	const credentials = "idle_timeout_seconds=1:idle_timeout_seconds=a%2Fb%3Fc%40d"
+	for query, expected := range map[string]time.Duration{
+		"":                                 time.Minute,
+		"?idle_timeout_seconds=30":         30 * time.Second,
+		"?idle_timeout=20&read_timeout=9s": 20 * time.Second,
+		"?read_timeout=9s&idle_timeout_seconds=30s": 30 * time.Second,
+	} {
+		options := newTestClient(t, etc.RedisPool{
+			URL: etc.Secret("redis://" + credentials + "@127.0.0.1:6379/2" + query), IdleTimeout: time.Minute,
+		}).Options()
+		assert.Equal(t, "idle_timeout_seconds=1", options.Username, query)
+		assert.Equal(t, "idle_timeout_seconds=a/b?c@d", options.Password, query)
+		assert.Equal(t, 2, options.DB, query)
+		assert.Equal(t, expected, options.ConnMaxIdleTime, query)
+	}
+}
+
 func TestNewClient_InvalidURL(t *testing.T) {
 	for rawURL, expected := range map[string]string{
 		"https://redis:6379":                 "invalid redis URL scheme: https",
@@ -136,6 +155,10 @@ func TestCredentialsAreNotInErrors(t *testing.T) {
 		"redis+sentinel://harbor:1/main/s3cret@one:26379/mymaster",
 		"harbor:s3cret@redis:6379",
 		":s3cret@redis:6379",
+		"redis://harbor:s3cret@redis:6379/X",
+		"redis://harbor:s3cret@redis:6379?unknown_option=1",
+		"redis://harbor:s3cret@redis:6379?idle_timeout_seconds=x",
+		"redis://harbor:idle_timeout_seconds=s3cret@redis:6379?idle_timeout_seconds=x",
 	} {
 		_, err := NewClient(etc.RedisPool{URL: etc.Secret(rawURL)})
 		require.Error(t, err, rawURL)
