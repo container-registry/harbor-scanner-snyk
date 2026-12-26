@@ -7,6 +7,7 @@ import (
 	"io"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -53,6 +54,9 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 		}
 		if err != nil {
 			return OS{}, &ScanError{"the files of the image cannot be read", err}
+		}
+		if slices.Contains(strings.Split(header.Name, "/"), "..") {
+			return OS{}, &ScanError{"the image has a file name with a parent directory in it", nil}
 		}
 		name := path.Clean("/" + header.Name)
 		hasOSData = hasOSData || osData.MatchString(name)
