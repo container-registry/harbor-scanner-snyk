@@ -175,7 +175,7 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 
 func assertNoSecrets(t *testing.T, text string) {
 	t.Helper()
-	for _, secret := range []string{testAPIKey, strings.TrimPrefix(testAuthorization, "Basic "), "s3cret"} {
+	for _, secret := range []string{testAPIKey, strings.TrimPrefix(testAuthorization, "Basic "), "robot$scan", "s3cret"} {
 		assert.NotContains(t, text, secret)
 	}
 }
