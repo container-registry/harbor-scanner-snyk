@@ -1,0 +1,35 @@
+{
+  "vulnerabilities": [],
+  "ok": true,
+  "dependencyCount": 2,
+  "isPrivate": true,
+  "licensesPolicy": null,
+  "packageManager": "apk",
+  "ignoreSettings": null,
+  "summary": "No known operating system vulnerabilities",
+  "filesystemPolicy": false,
+  "uniqueCount": 0,
+  "projectName": "docker-image|example",
+  "platform": "linux/amd64",
+  "hasUnknownVersions": false,
+  "path": "docker-archive:/work/image.tar",
+  "applications": [
+    {
+      "vulnerabilities": [],
+      "ok": true,
+      "dependencyCount": 2,
+      "isPrivate": true,
+      "licensesPolicy": null,
+      "packageManager": "npm",
+      "ignoreSettings": null,
+      "summary": "No known vulnerabilities",
+      "filesystemPolicy": false,
+      "uniqueCount": 0,
+      "targetFile": "/app/package.json",
+      "projectName": "docker-image|example",
+      "displayTargetFile": "/app/package.json",
+      "hasUnknownVersions": false,
+      "path": "docker-archive:/work/image.tar"
+    }
+  ]
+}
