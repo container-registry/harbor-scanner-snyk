@@ -25,12 +25,13 @@ type BuildInfo struct {
 
 // Config is the complete adapter configuration.
 type Config struct {
-	API        API
-	Registry   Registry
-	Snyk       Snyk
-	RedisStore RedisStore
-	JobQueue   JobQueue
-	RedisPool  RedisPool
+	API             API
+	Registry        Registry
+	Snyk            Snyk
+	RedisStore      RedisStore
+	StoreEncryption StoreEncryption
+	JobQueue        JobQueue
+	RedisPool       RedisPool
 }
 
 // Snyk configures how the adapter runs the Snyk CLI.
@@ -122,6 +123,9 @@ func GetConfig() (Config, error) {
 		return cfg, err
 	}
 	if err := cfg.Registry.normalize(); err != nil {
+		return cfg, err
+	}
+	if err := cfg.StoreEncryption.load(); err != nil {
 		return cfg, err
 	}
 	return cfg, nil

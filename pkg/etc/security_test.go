@@ -14,7 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const testAPIKey = "api-key-0123456789-0123456789-01"
+const (
+	testAPIKey              = "api-key-0123456789-0123456789-01"
+	testEncryptionKey       = "encryption-key-0123456789-012345"
+	testEncryptionKeyBase64 = "ZW5jcnlwdGlvbi1rZXktMDEyMzQ1Njc4OS0wMTIzNDU="
+)
 
 func writeFile(t *testing.T, content string) string {
 	t.Helper()
@@ -37,11 +41,12 @@ func TestGetConfig_InsecureSwitches(t *testing.T) {
 
 func TestGetConfig_SecurityErrors(t *testing.T) {
 	const (
-		apiKey       = "SCANNER_API_AUTH_API_KEY"
-		apiKeyFile   = "SCANNER_API_AUTH_API_KEY_FILE"
-		authDisabled = "SCANNER_API_AUTH_INSECURE_DISABLED"
-		allowedURLs  = "SCANNER_REGISTRY_ALLOWED_URLS"
-		allowAny     = "SCANNER_REGISTRY_INSECURE_ALLOW_ANY"
+		apiKey        = "SCANNER_API_AUTH_API_KEY"
+		apiKeyFile    = "SCANNER_API_AUTH_API_KEY_FILE"
+		authDisabled  = "SCANNER_API_AUTH_INSECURE_DISABLED"
+		allowedURLs   = "SCANNER_REGISTRY_ALLOWED_URLS"
+		allowAny      = "SCANNER_REGISTRY_INSECURE_ALLOW_ANY"
+		encryptionKey = "SCANNER_STORE_ENCRYPTION_KEY_FILE"
 	)
 	file := func(content string) string { return writeFile(t, content) }
 	testCases := []struct {
@@ -66,6 +71,12 @@ func TestGetConfig_SecurityErrors(t *testing.T) {
 		{"registries and allow any", envs{allowAny: "true"}, "SCANNER_REGISTRY_INSECURE_ALLOW_ANY cannot be combined with SCANNER_REGISTRY_ALLOWED_URLS"},
 		{"bad registry", envs{allowedURLs: "https://a,https://user:s3cret@b"}, "SCANNER_REGISTRY_ALLOWED_URLS entry 2: "},
 		{"empty registry entry", envs{allowedURLs: "https://a,"}, "SCANNER_REGISTRY_ALLOWED_URLS entry 2: "},
+
+		{"no encryption key", envs{encryptionKey: ""}, "set SCANNER_STORE_ENCRYPTION_KEY_FILE"},
+		{"missing encryption key file", envs{encryptionKey: "/does/not/exist"}, "reading the file named by SCANNER_STORE_ENCRYPTION_KEY_FILE: no such file"},
+		{"encryption key is not base64", envs{encryptionKey: file(testEncryptionKey)}, "SCANNER_STORE_ENCRYPTION_KEY_FILE must hold the base64 form of exactly 32 bytes"},
+		{"encryption key of 31 bytes", envs{encryptionKey: file("ZW5jcnlwdGlvbi1rZXktMDEyMzQ1Njc4OS0wMTIzNA==")}, "exactly 32 bytes"},
+		{"encryption key with two newlines", envs{encryptionKey: file(testEncryptionKeyBase64 + "\n\n")}, "exactly 32 bytes"},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -73,7 +84,7 @@ func TestGetConfig_SecurityErrors(t *testing.T) {
 			setEnvs(t, tc.envs)
 			_, err := GetConfig()
 			require.ErrorContains(t, err, tc.expected)
-			for _, secret := range []string{testAPIKey[1:], "s3cret"} {
+			for _, secret := range []string{testAPIKey[1:], testEncryptionKey, "s3cret"} {
 				assert.NotContains(t, err.Error(), secret)
 			}
 		})
@@ -100,9 +111,9 @@ func TestConfig_NeverPrintsSecrets(t *testing.T) {
 	out.Write(encoded)
 	out.WriteString(cfg.API.Auth.APIKey.String())
 
-	for _, secret := range []string{testAPIKey, "s3cret"} {
+	for _, secret := range []string{testAPIKey, testEncryptionKey, testEncryptionKeyBase64, "s3cret"} {
 		assert.NotContains(t, out.String(), secret)
 		assert.NotContains(t, out.String(), fmt.Sprintf("%x", secret))
 	}
-	assert.Equal(t, 2, strings.Count(string(encoded), `"[redacted]"`))
+	assert.Equal(t, 3, strings.Count(string(encoded), `"[redacted]"`))
 }
