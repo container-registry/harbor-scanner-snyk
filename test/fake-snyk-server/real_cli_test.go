@@ -107,6 +107,7 @@ func TestRealCLI(t *testing.T) {
 			tests := slices.DeleteFunc(s.Requests(), func(r Request) bool { return !strings.Contains(r.Path, testPath) })
 			t.Logf("exit %d, %d test requests, valid JSON %t", code, len(tests), json.Valid(out))
 			keep(t, out, s.Requests())
+			require.NotEmpty(t, tests, "the CLI did not ask for a test")
 			if mode == Clean {
 				require.Equal(t, 0, code)
 			} else {
