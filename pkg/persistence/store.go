@@ -13,9 +13,9 @@ import (
 // Acknowledge, UpdateStatus and UpdateReport require the lease of the worker
 // that owns the job, carried by the context; see WithLease.
 type Store interface {
-	// Enqueue atomically stores a queued job and adds its delivery to stream.
-	// The payload can hold registry credentials, so it must not be logged.
-	Enqueue(ctx context.Context, scanJob job.ScanJob, stream string, payload []byte) error
+	// Enqueue stores the queued jobs of one scan and adds their deliveries to
+	// stream, all of them or none.
+	Enqueue(ctx context.Context, stream string, jobs ...QueuedJob) error
 	// Acknowledge retires the delivery of a finished or failed job and starts
 	// the retention period of its report.
 	Acknowledge(ctx context.Context, key job.ScanJobKey, stream, group, deliveryID string) error
@@ -25,6 +25,13 @@ type Store interface {
 	// job error.
 	UpdateStatus(ctx context.Context, key job.ScanJobKey, newStatus job.ScanJobStatus, messages ...string) error
 	UpdateReport(ctx context.Context, key job.ScanJobKey, report harbor.ScanReport) error
+}
+
+// QueuedJob is a job with the payload of its delivery. The payload can hold
+// registry credentials, so it must not be logged.
+type QueuedJob struct {
+	Job     job.ScanJob
+	Payload []byte
 }
 
 type leaseKey struct{}

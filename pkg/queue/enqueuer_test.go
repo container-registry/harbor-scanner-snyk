@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/alicebob/miniredis/v2/server"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -104,6 +105,35 @@ func TestEnqueuer_KeepsTheAuthorizationPrivate(t *testing.T) {
 	assert.NotContains(t, err.Error(), credential)
 	assert.Contains(t, logs.String(), key.ID)
 	assert.NotContains(t, logs.String(), credential)
+}
+
+// Harbor gets no ID after an error, so it could not ask for a job that is left.
+func TestEnqueuer_QueuesAllJobsOrNone(t *testing.T) {
+	for _, rejected := range []string{"XADD", "SET"} {
+		t.Run(rejected, func(t *testing.T) {
+			q := newTestQueue(t)
+			calls := 0
+			q.backend.Server().SetPreHook(func(peer *server.Peer, cmd string, _ ...string) bool {
+				if cmd == rejected {
+					calls++
+				}
+				if cmd != rejected || calls != 2 {
+					return false
+				}
+				peer.WriteError("OOM command not allowed")
+				return true
+			})
+			request := testRequest()
+			request.Capabilities[0].ProducesMIMETypes = append(request.Capabilities[0].ProducesMIMETypes, harbor.MimeTypeScanResponse)
+
+			id, err := NewEnqueuer(testConfig, q.store, testKey).Enqueue(t.Context(), request)
+			require.ErrorContains(t, err, "OOM")
+			assert.Empty(t, id)
+			assert.Equal(t, 2, calls)
+			assert.Zero(t, q.rdb.XLen(t.Context(), testStream).Val())
+			assert.Equal(t, []string{testStream}, q.backend.Keys(), "no job is left")
+		})
+	}
 }
 
 func TestEnqueuer_RejectsWithoutQueuing(t *testing.T) {

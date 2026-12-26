@@ -24,8 +24,8 @@ const (
 )
 
 var (
-	queuedJob = job.ScanJob{Key: scanJobKey, Status: job.Queued}
 	payload   = []byte(`{"registry":{"authorization":"Basic ` + secret + `"}}`)
+	queuedJob = persistence.QueuedJob{Job: job.ScanJob{Key: scanJobKey, Status: job.Queued}, Payload: payload}
 )
 
 // deliver enqueues the job and reads its delivery as a worker would. It returns
@@ -33,7 +33,7 @@ var (
 func deliver(t *testing.T, store *Store, backend *miniredis.Miniredis) (context.Context, string) {
 	t.Helper()
 	require.NoError(t, store.rdb.XGroupCreateMkStream(t.Context(), stream, group, "0").Err())
-	require.NoError(t, store.Enqueue(t.Context(), queuedJob, stream, payload))
+	require.NoError(t, store.Enqueue(t.Context(), stream, queuedJob))
 	streams, err := store.rdb.XReadGroup(t.Context(), &redis.XReadGroupArgs{
 		Group: group, Consumer: "worker", Streams: []string{stream, ">"},
 	}).Result()
@@ -46,12 +46,12 @@ func deliver(t *testing.T, store *Store, backend *miniredis.Miniredis) (context.
 
 func TestStore_Enqueue(t *testing.T) {
 	store, backend := newTestStore(t)
-	require.NoError(t, store.Enqueue(t.Context(), queuedJob, stream, payload))
-	require.NoError(t, store.Enqueue(t.Context(), job.ScanJob{Key: scanJobKey, Status: job.Failed}, stream, payload))
+	require.NoError(t, store.Enqueue(t.Context(), stream, queuedJob))
+	require.NoError(t, store.Enqueue(t.Context(), stream, persistence.QueuedJob{Job: job.ScanJob{Key: scanJobKey, Status: job.Failed}, Payload: payload}))
 
 	scanJob, err := store.Get(t.Context(), scanJobKey)
 	require.NoError(t, err)
-	assert.Equal(t, &queuedJob, scanJob)
+	assert.Equal(t, &queuedJob.Job, scanJob)
 	assert.Zero(t, backend.TTL(jobKey))
 	entries, err := backend.Stream(stream)
 	require.NoError(t, err)
@@ -99,7 +99,7 @@ func TestStore_EnqueueKeepsCredentialsPrivate(t *testing.T) {
 	store, backend := newTestStore(t)
 	fail := func(ctx context.Context, expected string) {
 		t.Helper()
-		err := store.Enqueue(ctx, queuedJob, stream, payload)
+		err := store.Enqueue(ctx, stream, queuedJob)
 		require.ErrorContains(t, err, expected)
 		assert.NotContains(t, err.Error(), secret)
 		assert.False(t, backend.Exists(jobKey))
@@ -124,10 +124,10 @@ func TestStore_EnqueueKeepsCredentialsPrivate(t *testing.T) {
 	cancel()
 	fail(canceled, "canceled")
 
-	require.NoError(t, store.Enqueue(t.Context(), queuedJob, stream, payload))
-	require.NoError(t, store.Enqueue(t.Context(), queuedJob, stream, payload))
+	require.NoError(t, store.Enqueue(t.Context(), stream, queuedJob))
+	require.NoError(t, store.Enqueue(t.Context(), stream, queuedJob))
 	backend.Close()
-	require.Error(t, store.Enqueue(t.Context(), queuedJob, stream, payload))
+	require.Error(t, store.Enqueue(t.Context(), stream, queuedJob))
 
 	assert.Contains(t, logs.String(), "already enqueued")
 	assert.NotContains(t, logs.String(), secret)
