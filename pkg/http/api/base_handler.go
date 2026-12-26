@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -22,12 +23,20 @@ const MaxRequestBodySize = 1 << 20
 // BaseHandler reads request bodies and writes responses for the API handlers.
 type BaseHandler struct{}
 
-// ReadJSON decodes the request body into dst. The returned error is ready for
+// ReadJSON decodes the request body into dst. The body must hold one JSON value
+// and nothing after it but white space. The returned error is ready for
 // WriteJSONError. Do not log the body: a scan request carries registry credentials.
 func (h *BaseHandler) ReadJSON(res http.ResponseWriter, req *http.Request, dst any) *harbor.Error {
-	err := json.NewDecoder(http.MaxBytesReader(res, req.Body, MaxRequestBodySize)).Decode(dst)
+	decoder := json.NewDecoder(http.MaxBytesReader(res, req.Body, MaxRequestBodySize))
+	err := decoder.Decode(dst)
 	if err == nil {
-		return nil
+		_, err = decoder.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err == nil {
+			err = errors.New("more data after the JSON value")
+		}
 	}
 	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return &harbor.Error{
