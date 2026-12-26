@@ -9,5 +9,5 @@
 # Hub assigns; that is what enables the verified publisher badge.
 repositoryID: REPLACE-WITH-ARTIFACT-HUB-ID
 owners:
-  - name: Container Registry Maintainers
-    email: oss@container-registry.com
+  - name: Vadim Bauer
+    email: security@8gears.com

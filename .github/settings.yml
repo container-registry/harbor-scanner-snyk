@@ -20,7 +20,7 @@ repository:
   #   is_template - every repository created from the template would itself
   #                 become a template.
   # Leave description and topics empty rather than inheriting the template's.
-  description: ""
+  description: "Harbor Scanner Adapter for Snyk"
   homepage: ""
   topics: []
   has_issues: true

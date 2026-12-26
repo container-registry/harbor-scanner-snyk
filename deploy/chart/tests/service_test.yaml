@@ -22,7 +22,7 @@ tests:
       - equal:
           path: spec.selector
           value:
-            app.kubernetes.io/name: oss-project-template
+            app.kubernetes.io/name: harbor-scanner-snyk
             app.kubernetes.io/instance: t
 
   - it: honours service.type and service.port

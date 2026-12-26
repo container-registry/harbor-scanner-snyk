@@ -18,4 +18,4 @@ affinity:
           topologyKey: kubernetes.io/hostname
           labelSelector:
             matchLabels:
-              app.kubernetes.io/name: oss-project-template
+              app.kubernetes.io/name: harbor-scanner-snyk

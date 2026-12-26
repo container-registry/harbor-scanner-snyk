@@ -1,4 +1,4 @@
-# oss-project-template
+# harbor-scanner-snyk
 
 A Helm chart for the service this repository ships.
 
@@ -11,8 +11,8 @@ in its release notes.
 
 <!-- x-release-please-start-version -->
 ```sh
-helm install oss-project-template \
-  oci://CHART_REPOSITORY/oss-project-template \
+helm install harbor-scanner-snyk \
+  oci://CHART_REPOSITORY/harbor-scanner-snyk \
   --version 0.0.0
 ```
 <!-- x-release-please-end -->
@@ -30,7 +30,7 @@ that was signed.
 
 <!-- x-release-please-start-version -->
 ```sh
-cosign verify CHART_REPOSITORY/oss-project-template:0.0.0 \
+cosign verify CHART_REPOSITORY/harbor-scanner-snyk:0.0.0 \
   --certificate-identity-regexp '^https://github\.com/OWNER/REPO/\.github/workflows/publish-chart\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -59,7 +59,7 @@ helm-docs comment), `values.schema.json`, and a test under `tests/`. Then run
 
 | Name | Email | Url |
 | ---- | ------ | --- |
-| Container Registry Maintainers | <oss@container-registry.com> |  |
+| Vadim Bauer | <security@8gears.com> |  |
 
 ## Requirements
 
@@ -75,7 +75,7 @@ Kubernetes: `>=1.28.0-0`
 | extraEnv | list | `[]` | Extra environment variables for the container, as a list of EnvVar objects. |
 | fullnameOverride | string | `""` | Override the fully qualified resource name. |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. |
-| image.repository | string | `"ghcr.io/container-registry/oss-project-template"` | Image repository. Rewritten by `task bootstrap`. |
+| image.repository | string | `"ghcr.io/container-registry/harbor-scanner-snyk"` | Image repository. Rewritten by `task bootstrap`. |
 | image.tag | string | `""` | Image tag. Defaults to the chart's appVersion. |
 | imagePullSecrets | list | `[]` | Names of image pull Secrets in the release namespace. |
 | livenessProbe.enabled | bool | `true` | Enable the HTTP liveness probe. |
