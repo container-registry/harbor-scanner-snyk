@@ -1,0 +1,13 @@
+#!/bin/sh
+# A stand-in for the Snyk CLI. The name it is called by picks the behaviour.
+data=$(dirname "$(readlink -f "$0")")
+case $(basename "$0") in
+clean) cat "$data/cli-clean.json" ;;
+findings) cat "$data/cli-findings.json"; exit 1 ;;
+error) echo '{"ok":false,"error":"made-up error","path":"image.tar"}'; exit 2 ;;
+unsupported) echo '{"ok":false,"error":"made-up error, nothing to test","path":"image.tar"}'; exit 3 ;;
+cut-off) head -c 700 "$data/cli-clean.json" ;;
+hang) exec sleep 3600 ;;
+huge) printf '{"ok":true,"vulnerabilities":["'; head -c 104857600 /dev/zero | tr '\0' x; printf '"]}' ;;
+*) echo "unknown mode $0" >&2; exit 64 ;;
+esac

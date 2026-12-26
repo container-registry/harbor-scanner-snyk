@@ -1,0 +1,267 @@
+{
+  "vulnerabilities": [
+    {
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "alternativeIds": [],
+      "creationTime": "2030-01-02T00:00:00.000000Z",
+      "credit": [
+        "Nobody"
+      ],
+      "cvssScore": 5.3,
+      "description": "Made-up finding for tests. The package does not exist.",
+      "disclosureTime": "2030-01-01T00:00:00Z",
+      "id": "FAKE-LINUX-EXAMPLELIB-1",
+      "identifiers": {
+        "CVE": [
+          "CVE-2099-0001"
+        ],
+        "CWE": [
+          "CWE-0"
+        ]
+      },
+      "internal": {},
+      "language": "linux",
+      "modificationTime": "2030-01-03T00:00:00.000000Z",
+      "packageManager": "linux",
+      "packageName": "examplelib",
+      "patches": [],
+      "publicationTime": "2030-01-02T00:00:00Z",
+      "references": [
+        {
+          "title": "Example",
+          "url": "https://example.com/advisories/1"
+        }
+      ],
+      "semver": {
+        "vulnerable": [
+          "<1.2.4-r0"
+        ],
+        "vulnerableByDistro": {
+          "alpine:3.19": [
+            "<1.2.4-r0"
+          ]
+        }
+      },
+      "severity": "medium",
+      "title": "Made-up finding",
+      "from": [
+        "docker-image|example@*",
+        "examplelib/libexample@1.2.3-r0"
+      ],
+      "upgradePath": [],
+      "isUpgradable": false,
+      "isPatchable": false,
+      "name": "examplelib/libexample",
+      "version": "1.2.3-r0",
+      "nearestFixedInVersion": "1.2.4-r0"
+    },
+    {
+      "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "alternativeIds": [],
+      "creationTime": "2030-01-02T00:00:00.000000Z",
+      "credit": [
+        "Nobody"
+      ],
+      "cvssScore": 5.3,
+      "description": "Made-up finding for tests. The package does not exist.",
+      "disclosureTime": "2030-01-01T00:00:00Z",
+      "id": "FAKE-LINUX-EXAMPLELIB-1",
+      "identifiers": {
+        "CVE": [
+          "CVE-2099-0001"
+        ],
+        "CWE": [
+          "CWE-0"
+        ]
+      },
+      "internal": {},
+      "language": "linux",
+      "modificationTime": "2030-01-03T00:00:00.000000Z",
+      "packageManager": "linux",
+      "packageName": "examplelib",
+      "patches": [],
+      "publicationTime": "2030-01-02T00:00:00Z",
+      "references": [
+        {
+          "title": "Example",
+          "url": "https://example.com/advisories/1"
+        }
+      ],
+      "semver": {
+        "vulnerable": [
+          "<1.2.4-r0"
+        ],
+        "vulnerableByDistro": {
+          "alpine:3.19": [
+            "<1.2.4-r0"
+          ]
+        }
+      },
+      "severity": "medium",
+      "title": "Made-up finding",
+      "from": [
+        "docker-image|example@*",
+        "exampletool/exampletool@2.0.0-r1",
+        "examplelib/libexample@1.2.3-r0"
+      ],
+      "upgradePath": [],
+      "isUpgradable": false,
+      "isPatchable": false,
+      "name": "examplelib/libexample",
+      "version": "1.2.3-r0",
+      "nearestFixedInVersion": "1.2.4-r0"
+    }
+  ],
+  "ok": false,
+  "dependencyCount": 2,
+  "isPrivate": true,
+  "licensesPolicy": null,
+  "packageManager": "apk",
+  "ignoreSettings": null,
+  "summary": "2 vulnerable dependency paths",
+  "filesystemPolicy": false,
+  "filtered": {
+    "ignore": [],
+    "patch": []
+  },
+  "uniqueCount": 1,
+  "projectName": "docker-image|example",
+  "platform": "linux/amd64",
+  "hasUnknownVersions": false,
+  "path": "docker-archive:/work/image.tar",
+  "applications": [
+    {
+      "vulnerabilities": [
+        {
+          "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+          "alternativeIds": [],
+          "creationTime": "2030-01-02T00:00:00.000000Z",
+          "credit": [
+            "Nobody"
+          ],
+          "cvssScore": 5.3,
+          "description": "Made-up finding for tests. The package does not exist.",
+          "disclosureTime": "2030-01-01T00:00:00Z",
+          "id": "FAKE-LINUX-EXAMPLELIB-1",
+          "identifiers": {
+            "CVE": [
+              "CVE-2099-0001"
+            ],
+            "CWE": [
+              "CWE-0"
+            ]
+          },
+          "internal": {},
+          "language": "linux",
+          "modificationTime": "2030-01-03T00:00:00.000000Z",
+          "packageManager": "linux",
+          "packageName": "examplelib",
+          "patches": [],
+          "publicationTime": "2030-01-02T00:00:00Z",
+          "references": [
+            {
+              "title": "Example",
+              "url": "https://example.com/advisories/1"
+            }
+          ],
+          "semver": {
+            "vulnerable": [
+              "<1.2.4-r0"
+            ],
+            "vulnerableByDistro": {
+              "alpine:3.19": [
+                "<1.2.4-r0"
+              ]
+            }
+          },
+          "severity": "medium",
+          "title": "Made-up finding",
+          "from": [
+            "docker-image|example@*",
+            "examplelib/libexample@1.2.3-r0"
+          ],
+          "upgradePath": [],
+          "isUpgradable": false,
+          "isPatchable": false,
+          "name": "examplelib/libexample",
+          "version": "1.2.3-r0",
+          "nearestFixedInVersion": "1.2.4-r0"
+        },
+        {
+          "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+          "alternativeIds": [],
+          "creationTime": "2030-01-02T00:00:00.000000Z",
+          "credit": [
+            "Nobody"
+          ],
+          "cvssScore": 5.3,
+          "description": "Made-up finding for tests. The package does not exist.",
+          "disclosureTime": "2030-01-01T00:00:00Z",
+          "id": "FAKE-LINUX-EXAMPLELIB-1",
+          "identifiers": {
+            "CVE": [
+              "CVE-2099-0001"
+            ],
+            "CWE": [
+              "CWE-0"
+            ]
+          },
+          "internal": {},
+          "language": "linux",
+          "modificationTime": "2030-01-03T00:00:00.000000Z",
+          "packageManager": "linux",
+          "packageName": "examplelib",
+          "patches": [],
+          "publicationTime": "2030-01-02T00:00:00Z",
+          "references": [
+            {
+              "title": "Example",
+              "url": "https://example.com/advisories/1"
+            }
+          ],
+          "semver": {
+            "vulnerable": [
+              "<1.2.4-r0"
+            ],
+            "vulnerableByDistro": {
+              "alpine:3.19": [
+                "<1.2.4-r0"
+              ]
+            }
+          },
+          "severity": "medium",
+          "title": "Made-up finding",
+          "from": [
+            "docker-image|example@*",
+            "exampletool/exampletool@2.0.0-r1",
+            "examplelib/libexample@1.2.3-r0"
+          ],
+          "upgradePath": [],
+          "isUpgradable": false,
+          "isPatchable": false,
+          "name": "examplelib/libexample",
+          "version": "1.2.3-r0",
+          "nearestFixedInVersion": "1.2.4-r0"
+        }
+      ],
+      "ok": false,
+      "dependencyCount": 2,
+      "isPrivate": true,
+      "licensesPolicy": null,
+      "packageManager": "npm",
+      "ignoreSettings": null,
+      "summary": "2 vulnerable dependency paths",
+      "filesystemPolicy": false,
+      "filtered": {
+        "ignore": [],
+        "patch": []
+      },
+      "uniqueCount": 1,
+      "targetFile": "/app/package.json",
+      "projectName": "docker-image|example",
+      "displayTargetFile": "/app/package.json",
+      "hasUnknownVersions": false,
+      "path": "docker-archive:/work/image.tar"
+    }
+  ]
+}

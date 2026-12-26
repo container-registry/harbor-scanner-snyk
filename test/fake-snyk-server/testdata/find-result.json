@@ -1,0 +1,61 @@
+{
+  "result": {
+    "issues": [
+      {
+        "pkgName": "examplelib/libexample",
+        "pkgVersion": "1.2.3-r0",
+        "issueId": "FAKE-LINUX-EXAMPLELIB-1",
+        "fixInfo": { "upgradePaths": [], "isPatchable": false, "nearestFixedInVersion": "1.2.4-r0" }
+      }
+    ],
+    "issuesData": {
+      "FAKE-LINUX-EXAMPLELIB-1": {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+        "alternativeIds": [],
+        "creationTime": "2030-01-02T00:00:00.000000Z",
+        "credit": ["Nobody"],
+        "cvssScore": 5.3,
+        "description": "Made-up finding for tests. The package does not exist.",
+        "disclosureTime": "2030-01-01T00:00:00Z",
+        "id": "FAKE-LINUX-EXAMPLELIB-1",
+        "identifiers": { "CVE": ["CVE-2099-0001"], "CWE": ["CWE-0"] },
+        "internal": {},
+        "language": "linux",
+        "modificationTime": "2030-01-03T00:00:00.000000Z",
+        "packageManager": "linux",
+        "packageName": "examplelib",
+        "patches": [],
+        "publicationTime": "2030-01-02T00:00:00Z",
+        "references": [{ "title": "Example", "url": "https://example.com/advisories/1" }],
+        "semver": {
+          "vulnerable": ["<1.2.4-r0"],
+          "vulnerableByDistro": { "alpine:3.19": ["<1.2.4-r0"] }
+        },
+        "severity": "medium",
+        "title": "Made-up finding"
+      }
+    },
+    "depGraphData": {
+      "schemaVersion": "1.2.0",
+      "pkgManager": { "name": "apk", "repositories": [{ "alias": "alpine:3.19.1" }] },
+      "pkgs": [
+        { "id": "docker-image|example@", "info": { "name": "docker-image|example" } },
+        { "id": "exampletool/exampletool@2.0.0-r1", "info": { "name": "exampletool/exampletool", "version": "2.0.0-r1" } },
+        { "id": "examplelib/libexample@1.2.3-r0", "info": { "name": "examplelib/libexample", "version": "1.2.3-r0" } }
+      ],
+      "graph": {
+        "rootNodeId": "root-node",
+        "nodes": [
+          {
+            "nodeId": "root-node",
+            "pkgId": "docker-image|example@",
+            "deps": [{ "nodeId": "exampletool" }, { "nodeId": "libexample" }]
+          },
+          { "nodeId": "exampletool", "pkgId": "exampletool/exampletool@2.0.0-r1", "deps": [{ "nodeId": "libexample" }] },
+          { "nodeId": "libexample", "pkgId": "examplelib/libexample@1.2.3-r0", "deps": [] }
+        ]
+      }
+    }
+  },
+  "meta": {}
+}
