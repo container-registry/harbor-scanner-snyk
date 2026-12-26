@@ -1,6 +1,7 @@
 package etc
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,8 +15,9 @@ import (
 )
 
 const (
-	minAPIKeyLength = 32
-	redacted        = "[redacted]"
+	minAPIKeyLength     = 32
+	encryptionKeyLength = 32
+	redacted            = "[redacted]"
 )
 
 // Secret is a string that prints, logs and encodes as "[redacted]". Convert it
@@ -94,6 +96,31 @@ func (r *Registry) normalize() error {
 		}
 		r.AllowedURLs[i] = normalized
 	}
+	return nil
+}
+
+// StoreEncryption configures the encryption of registry credentials in Redis.
+type StoreEncryption struct {
+	KeyFile string `env:"SCANNER_STORE_ENCRYPTION_KEY_FILE"`
+	// Key holds the 32 decoded bytes after GetConfig.
+	Key Secret
+}
+
+func (e *StoreEncryption) load() error {
+	const source = "SCANNER_STORE_ENCRYPTION_KEY_FILE"
+	if e.KeyFile == "" {
+		return errors.New("no encryption key: set " + source + " to a file made with: openssl rand -base64 32")
+	}
+	content, err := readKeyFile(source, e.KeyFile)
+	if err != nil {
+		return err
+	}
+	key, err := base64.StdEncoding.DecodeString(content)
+	// The decoder skips newlines, so compare with the canonical form.
+	if err != nil || len(key) != encryptionKeyLength || base64.StdEncoding.EncodeToString(key) != content {
+		return fmt.Errorf("%s must hold the base64 form of exactly %d bytes, make one with: openssl rand -base64 32", source, encryptionKeyLength)
+	}
+	e.Key = Secret(key)
 	return nil
 }
 

@@ -18,18 +18,20 @@ func setEnvs(t *testing.T, vars envs) {
 	}
 }
 
-// setRequired sets the variables that have no default, and returns the key file.
-func setRequired(t *testing.T) (apiKeyFile string) {
+// setRequired sets the variables that have no default, and returns the key files.
+func setRequired(t *testing.T) (apiKeyFile, encryptionKeyFile string) {
 	t.Helper()
 	apiKeyFile = writeFile(t, testAPIKey+"\n")
+	encryptionKeyFile = writeFile(t, testEncryptionKeyBase64+"\n")
 	setEnvs(t, envs{
-		"SCANNER_API_AUTH_API_KEY_FILE": apiKeyFile,
-		"SCANNER_REGISTRY_ALLOWED_URLS": "https://harbor.example.com",
+		"SCANNER_API_AUTH_API_KEY_FILE":     apiKeyFile,
+		"SCANNER_REGISTRY_ALLOWED_URLS":     "https://harbor.example.com",
+		"SCANNER_STORE_ENCRYPTION_KEY_FILE": encryptionKeyFile,
 	})
-	return apiKeyFile
+	return apiKeyFile, encryptionKeyFile
 }
 
-func defaultConfig(apiKeyFile string) Config {
+func defaultConfig(apiKeyFile, encryptionKeyFile string) Config {
 	return Config{
 		API: API{
 			Addr:           ":8080",
@@ -45,6 +47,7 @@ func defaultConfig(apiKeyFile string) Config {
 			Namespace:  "harbor.scanner.snyk:data-store",
 			ScanJobTTL: 10*time.Minute + 3*time.Second,
 		},
+		StoreEncryption: StoreEncryption{KeyFile: encryptionKeyFile, Key: testEncryptionKey},
 		JobQueue: JobQueue{
 			Namespace:         "harbor.scanner.snyk:job-queue",
 			WorkerConcurrency: 1,
@@ -80,15 +83,15 @@ func TestLogLevel(t *testing.T) {
 }
 
 func TestGetConfig_Defaults(t *testing.T) {
-	apiKeyFile := setRequired(t)
+	apiKeyFile, encryptionKeyFile := setRequired(t)
 	cfg, err := GetConfig()
 	require.NoError(t, err)
-	assert.Equal(t, defaultConfig(apiKeyFile), cfg)
+	assert.Equal(t, defaultConfig(apiKeyFile, encryptionKeyFile), cfg)
 	assert.False(t, cfg.API.IsTLSEnabled())
 }
 
 func TestGetConfig_OverridesEveryOption(t *testing.T) {
-	setRequired(t)
+	_, encryptionKeyFile := setRequired(t)
 	setEnvs(t, envs{
 		"SCANNER_API_SERVER_ADDR":            ":4200",
 		"SCANNER_API_SERVER_TLS_CERTIFICATE": "/certs/tls.crt",
@@ -133,10 +136,11 @@ func TestGetConfig_OverridesEveryOption(t *testing.T) {
 			IdleTimeout:    3*time.Minute + 10*time.Second,
 			Auth:           APIAuth{APIKey: testAPIKey},
 		},
-		Registry:   Registry{AllowedURLs: []string{"http://core:8080", "https://harbor.example.com:443"}},
-		Snyk:       Snyk{Timeout: 15*time.Minute + 30*time.Second},
-		RedisStore: RedisStore{Namespace: "store.ns", ScanJobTTL: 2*time.Hour + 45*time.Minute + 15*time.Second},
-		JobQueue:   JobQueue{Namespace: "job-queue.ns", WorkerConcurrency: 4},
+		Registry:        Registry{AllowedURLs: []string{"http://core:8080", "https://harbor.example.com:443"}},
+		Snyk:            Snyk{Timeout: 15*time.Minute + 30*time.Second},
+		RedisStore:      RedisStore{Namespace: "store.ns", ScanJobTTL: 2*time.Hour + 45*time.Minute + 15*time.Second},
+		StoreEncryption: StoreEncryption{KeyFile: encryptionKeyFile, Key: testEncryptionKey},
+		JobQueue:        JobQueue{Namespace: "job-queue.ns", WorkerConcurrency: 4},
 		RedisPool: RedisPool{
 			URL:               "redis://harbor-redis:6379",
 			MaxActive:         3,
