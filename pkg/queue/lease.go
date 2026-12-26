@@ -35,7 +35,19 @@ var (
 // returned context carries the lease and is canceled if it is lost.
 func (c *consumer) acquireLease(parent context.Context, deliveryID string) (ctx context.Context, release func(), err error) {
 	key, token := c.stream+":lease:"+deliveryID, newID()
+	drop := func() {
+		// The parent can already be canceled. A lease that is not released
+		// expires by itself.
+		cleanup, cancelCleanup := context.WithTimeout(context.WithoutCancel(parent), time.Second)
+		defer cancelCleanup()
+		_ = releaseLeaseScript.Run(cleanup, c.rdb, []string{key}, token).Err()
+	}
 	acquired, err := c.rdb.SetNX(parent, key, token, c.leaseDuration).Result()
+	if err != nil || !acquired {
+		// Redis may have set the lease although its answer got lost. The client
+		// then tries again and finds the lease of its own first try.
+		drop()
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("acquiring lease: %w", err)
 	}
@@ -54,11 +66,7 @@ func (c *consumer) acquireLease(parent context.Context, deliveryID string) (ctx 
 	return ctx, func() {
 		cancel()
 		<-stopped
-		// The parent can already be canceled. A lease that is not released
-		// expires by itself.
-		cleanup, cancelCleanup := context.WithTimeout(context.WithoutCancel(parent), time.Second)
-		defer cancelCleanup()
-		_ = releaseLeaseScript.Run(cleanup, c.rdb, []string{key}, token).Err()
+		drop()
 	}, nil
 }
 
