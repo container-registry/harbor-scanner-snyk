@@ -76,6 +76,7 @@ func TestGetConfig_SecurityErrors(t *testing.T) {
 		{"missing encryption key file", envs{encryptionKey: "/does/not/exist"}, "reading the file named by SCANNER_STORE_ENCRYPTION_KEY_FILE: no such file"},
 		{"encryption key is not base64", envs{encryptionKey: file(testEncryptionKey)}, "SCANNER_STORE_ENCRYPTION_KEY_FILE must hold the base64 form of exactly 32 bytes"},
 		{"encryption key of 31 bytes", envs{encryptionKey: file("ZW5jcnlwdGlvbi1rZXktMDEyMzQ1Njc4OS0wMTIzNA==")}, "exactly 32 bytes"},
+		{"encryption key of zero bytes", envs{encryptionKey: file(strings.Repeat("A", 43) + "=")}, "SCANNER_STORE_ENCRYPTION_KEY_FILE holds only zero bytes"},
 		{"encryption key with two newlines", envs{encryptionKey: file(testEncryptionKeyBase64 + "\n\n")}, "exactly 32 bytes"},
 	}
 	for _, tc := range testCases {
