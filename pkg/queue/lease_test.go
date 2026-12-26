@@ -2,9 +2,11 @@ package queue
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2/server"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -121,6 +123,42 @@ func TestLease_CancelsTheWorkWhenLost(t *testing.T) {
 	release()
 	assert.Contains(t, logs.String(), "Lost scan lease")
 	assert.Equal(t, "other", q.rdb.Get(t.Context(), key).Val(), "the lease of another consumer is not released")
+}
+
+// Redis sets the lease, but its answer does not arrive.
+func TestLease_IsReleasedWhenTheAnswerIsLost(t *testing.T) {
+	const deliveryID = "1-0"
+	key := testStream + ":lease:" + deliveryID
+	for name, tt := range map[string]struct {
+		cancel   bool
+		expected error
+	}{
+		"canceled":   {true, context.Canceled},
+		"second try": {false, errLeaseTaken},
+	} {
+		t.Run(name, func(t *testing.T) {
+			q := newTestQueue(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var lost atomic.Bool
+			q.backend.Server().SetPreHook(func(peer *server.Peer, cmd string, args ...string) bool {
+				if cmd != "SET" || !lost.CompareAndSwap(false, true) {
+					return false
+				}
+				assert.NoError(t, q.backend.Set(key, args[1]))
+				if tt.cancel {
+					cancel()
+				}
+				peer.Close()
+				return true
+			})
+
+			_, _, err := q.consumer().acquireLease(ctx, deliveryID)
+			require.ErrorIs(t, err, tt.expected)
+			assert.True(t, lost.Load())
+			assert.False(t, q.backend.Exists(key))
+		})
+	}
 }
 
 func TestLease_ReportsAnUnreachableServer(t *testing.T) {

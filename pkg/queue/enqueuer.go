@@ -27,7 +27,8 @@ func NewEnqueuer(config etc.JobQueue, store persistence.Store, encryptionKey [32
 }
 
 // Enqueue queues one job for each report the request asks for and returns the
-// scan ID they share. After an error, some of the jobs can already be queued.
+// scan ID they share. It queues all of them or none. Only after an error of the
+// connection to Redis can they be in the queue without an ID for the caller.
 func (e *Enqueuer) Enqueue(ctx context.Context, request harbor.ScanRequest) (string, error) {
 	id := newID()
 	keys, err := jobKeys(id, request.Capabilities)
@@ -35,15 +36,17 @@ func (e *Enqueuer) Enqueue(ctx context.Context, request harbor.ScanRequest) (str
 		return "", err
 	}
 
+	jobs := make([]persistence.QueuedJob, 0, len(keys))
 	for _, key := range keys {
 		payload, err := encodeDelivery(e.encryptionKey, key, request)
 		if err != nil {
 			return "", err
 		}
-		// This stores both the job and its delivery before Harbor gets the ID.
-		if err := e.store.Enqueue(ctx, job.ScanJob{Key: key, Status: job.Queued}, e.stream, payload); err != nil {
-			return "", err
-		}
+		jobs = append(jobs, persistence.QueuedJob{Job: job.ScanJob{Key: key, Status: job.Queued}, Payload: payload})
+	}
+	// This stores the jobs and their deliveries before Harbor gets the ID.
+	if err := e.store.Enqueue(ctx, e.stream, jobs...); err != nil {
+		return "", err
 	}
 	return id, nil
 }

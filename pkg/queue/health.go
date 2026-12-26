@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/container-registry/harbor-scanner-snyk/pkg/etc"
 )
 
 // healthTimeout is below the usual timeout of a readiness probe, so that a slow
@@ -15,16 +17,22 @@ import (
 const healthTimeout = 2 * time.Second
 
 // CheckBackend returns an error if the Redis server cannot recover abandoned
-// scans. It asks for the command, not the version, so that it accepts Valkey.
-func CheckBackend(ctx context.Context, rdb *redis.Client) error {
-	commands, err := rdb.Do(ctx, "COMMAND", "INFO", "XAUTOCLAIM").Slice()
-	if err != nil {
-		return fmt.Errorf("checking the commands of the Redis server: %w", err)
-	}
-	if len(commands) != 1 || commands[0] == nil {
+// scans, because it has no XAUTOCLAIM command or because the Redis user may not
+// run it on the queue. It names a consumer group that does not exist, so it
+// changes nothing, and Redis says so only after it has checked the permissions.
+func CheckBackend(ctx context.Context, config etc.JobQueue, rdb *redis.Client) error {
+	err := rdb.XAutoClaim(ctx, &redis.XAutoClaimArgs{
+		Stream: streamName(config.Namespace), Group: "startup-check", Consumer: "startup-check",
+		MinIdle: time.Hour, Start: "0-0", Count: 1,
+	}).Err()
+	switch {
+	case err == nil, redis.HasErrorPrefix(err, "NOGROUP"):
+		return nil
+	case redis.HasErrorPrefix(err, "unknown command"):
 		return errors.New("the scan queue needs the XAUTOCLAIM command of Redis 6.2 or a compatible server")
+	default:
+		return fmt.Errorf("checking the XAUTOCLAIM command of the Redis server: %w", err)
 	}
-	return nil
 }
 
 // Healthy returns an error if the Redis server cannot deliver scans, because it

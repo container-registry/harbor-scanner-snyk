@@ -37,15 +37,24 @@ var (
 		redis.call('PERSIST', KEYS[1])
 		return 1`)
 
-	// The keys are the job and the stream, the arguments the job and the
-	// payload. A rejected write of the job takes the delivery back.
+	// The keys are the stream and then the jobs. The arguments are the job and
+	// the payload of each. A rejected write takes back all writes before it.
 	enqueueScript = redis.NewScript(`
-		if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-		local delivery = redis.call('XADD', KEYS[2], '*', 'job', ARGV[2])
-		local stored = redis.pcall('SET', KEYS[1], ARGV[1])
-		if type(stored) == 'table' and stored.err then
-			redis.call('XDEL', KEYS[2], delivery)
-			return redis.error_reply(stored.err)
+		for i = 2, #KEYS do
+			if redis.call('EXISTS', KEYS[i]) == 1 then return 0 end
+		end
+		local deliveries = {}
+		for i = 2, #KEYS do
+			local result = redis.pcall('XADD', KEYS[1], '*', 'job', ARGV[2 * i - 2])
+			if type(result) ~= 'table' then
+				table.insert(deliveries, result)
+				result = redis.pcall('SET', KEYS[i], ARGV[2 * i - 3])
+			end
+			if type(result) == 'table' and result.err then
+				for _, delivery in ipairs(deliveries) do redis.call('XDEL', KEYS[1], delivery) end
+				for j = 2, i - 1 do redis.call('DEL', KEYS[j]) end
+				return redis.error_reply(result.err)
+			end
 		end
 		return 1`)
 
@@ -80,23 +89,27 @@ func NewStore(cfg etc.RedisStore, rdb *redis.Client) *Store {
 	return &Store{cfg: cfg, rdb: rdb}
 }
 
-// Enqueue stores a queued job and adds its delivery to the stream, or does
-// neither. It does nothing if the job already exists. The payload can hold
-// registry credentials, so neither a log nor an error may include it.
-func (s *Store) Enqueue(ctx context.Context, scanJob job.ScanJob, stream string, payload []byte) error {
-	slog.Debug("Enqueuing scan job", slog.String("scan_job", scanJob.ID()))
-
-	data, err := encode(scanJob)
-	if err != nil {
-		return fmt.Errorf("enqueuing scan job: %w", err)
+// Enqueue stores the queued jobs and adds their deliveries to the stream, all of
+// them or none. It does nothing if one of the jobs already exists. A payload can
+// hold registry credentials, so neither a log nor an error may include it.
+func (s *Store) Enqueue(ctx context.Context, stream string, jobs ...persistence.QueuedJob) error {
+	keys, values := []string{stream}, []any{}
+	for _, queued := range jobs {
+		slog.Debug("Enqueuing scan job", slog.String("scan_job", queued.Job.ID()))
+		data, err := encode(queued.Job)
+		if err != nil {
+			return fmt.Errorf("enqueuing scan job: %w", err)
+		}
+		keys = append(keys, s.keyForScanJob(queued.Job.Key))
+		values = append(values, data, queued.Payload)
 	}
-	applied, err := enqueueScript.Run(ctx, s.rdb,
-		[]string{s.keyForScanJob(scanJob.Key), stream}, data, payload).Int()
+
+	applied, err := enqueueScript.Run(ctx, s.rdb, keys, values...).Int()
 	if err != nil {
 		return fmt.Errorf("enqueuing scan job: %w", err)
 	}
 	if applied == 0 {
-		slog.Debug("Scan job is already enqueued", slog.String("scan_job", scanJob.ID()))
+		slog.Debug("Scan job is already enqueued", slog.String("stream", stream))
 	}
 	return nil
 }

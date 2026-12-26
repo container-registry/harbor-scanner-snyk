@@ -11,33 +11,50 @@ import (
 )
 
 func TestCheckBackend(t *testing.T) {
-	q := newTestQueue(t)
-	tests := map[string]struct {
-		reply    func(*server.Peer)
-		expected string
-	}{
-		"supported":   {func(p *server.Peer) { p.WriteLen(1); p.WriteLen(1); p.WriteBulk("xautoclaim") }, ""},
-		"unsupported": {func(p *server.Peer) { p.WriteLen(1); p.WriteNull() }, "needs the XAUTOCLAIM command"},
-		"error":       {func(p *server.Peer) { p.WriteError("NOPERM no permissions") }, "NOPERM"},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
+	for reply, expected := range map[string]string{
+		"": "",
+		"ERR unknown command 'XAUTOCLAIM', with args beginning with: ":        "needs the XAUTOCLAIM command",
+		"NOPERM this user has no permissions to run the 'xautoclaim' command": "checking the XAUTOCLAIM command of the Redis server: NOPERM",
+	} {
+		t.Run(expected, func(t *testing.T) {
+			q := newTestQueue(t)
+			q.enqueue(t)
+			c := q.consumer()
+			q.receive(t, c)
 			q.backend.Server().SetPreHook(func(peer *server.Peer, cmd string, args ...string) bool {
-				if cmd != "COMMAND" {
+				if cmd != "XAUTOCLAIM" {
 					return false
 				}
-				assert.Equal(t, []string{"INFO", "XAUTOCLAIM"}, args)
-				tt.reply(peer)
+				assert.Equal(t, testStream, args[0])
+				if reply == "" {
+					return false
+				}
+				peer.WriteError(reply)
 				return true
 			})
-			err := CheckBackend(t.Context(), q.rdb)
-			if tt.expected == "" {
+
+			err := CheckBackend(t.Context(), testConfig, q.rdb)
+			if expected == "" {
 				require.NoError(t, err)
 			} else {
-				require.ErrorContains(t, err, tt.expected)
+				require.ErrorContains(t, err, expected)
 			}
+			q.requirePending(t, 1)
+			consumers := q.rdb.XInfoConsumers(t.Context(), testStream, workerGroup).Val()
+			require.Len(t, consumers, 1)
+			assert.Equal(t, c.name, consumers[0].Name)
 		})
 	}
+}
+
+// The first start finds no stream.
+func TestCheckBackend_EmptyServer(t *testing.T) {
+	q := newTestQueue(t)
+	require.NoError(t, CheckBackend(t.Context(), testConfig, q.rdb))
+	assert.Empty(t, q.backend.Keys())
+
+	q.backend.SetError("LOADING dataset")
+	require.ErrorContains(t, CheckBackend(t.Context(), testConfig, q.rdb), "LOADING")
 }
 
 func TestWorker_Healthy(t *testing.T) {
