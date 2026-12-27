@@ -105,7 +105,7 @@ func (s Snyk) checkAPIURL() error {
 		return nil
 	}
 	parsed, err := url.Parse(s.APIURL)
-	if err != nil || parsed.Host == "" || parsed.User != nil || strings.ContainsAny(s.APIURL, "?#") {
+	if err != nil || parsed.Hostname() == "" || parsed.User != nil || strings.ContainsAny(s.APIURL, "?#") {
 		return errors.New("SCANNER_SNYK_API_URL must be a URL without credentials and query, for example https://api.eu.snyk.io")
 	}
 	if ip, err := netip.ParseAddr(parsed.Hostname()); parsed.Scheme == "https" || parsed.Scheme == "http" && err == nil && ip.IsLoopback() {

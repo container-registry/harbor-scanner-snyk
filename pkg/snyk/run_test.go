@@ -158,35 +158,64 @@ func TestScanWithoutTokenOrCLI(t *testing.T) {
 	}
 }
 
+// timeLimit makes the end of a context look like its deadline, so that a test can choose
+// the moment. It has no values, or a derived context would take the original error.
+type timeLimit struct{ context.Context }
+
+func (timeLimit) Value(any) any { return nil }
+
+func (l timeLimit) Err() error {
+	if l.Context.Err() != nil {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
 // The end of a scan must also stop what the CLI has started.
 func TestScanStops(t *testing.T) {
-	config, dir := fakeCLI(t, fakesnyk.CLIHangChild)
-	started := filepath.Join(dir, "child")
-	requireChildStopped := func() {
-		content, err := os.ReadFile(started)
-		require.NoError(t, err)
-		pid, err := strconv.Atoi(strings.TrimSpace(string(content)))
-		require.NoError(t, err)
-		require.Eventually(t, func() bool { return syscall.Kill(pid, 0) != nil }, 10*time.Second, 10*time.Millisecond)
-		require.NoError(t, os.Remove(started))
+	for name, tc := range map[string]struct {
+		end   func(context.Context) context.Context
+		check func(*testing.T, error)
+	}{
+		"time limit": {
+			func(ctx context.Context) context.Context { return timeLimit{ctx} },
+			func(t *testing.T, err error) {
+				assertScanError(t, err, "the Snyk CLI did not finish within the time limit of the scan", false)
+			},
+		},
+		"canceled": {
+			func(ctx context.Context) context.Context { return ctx },
+			func(t *testing.T, err error) { assert.Equal(t, context.Canceled, err) },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config, dir := fakeCLI(t, fakesnyk.CLIHangChild)
+			started := filepath.Join(dir, "child")
+			ctx, cancel := context.WithCancel(t.Context())
+			go func() {
+				for ctx.Err() == nil {
+					if content, _ := os.ReadFile(started); len(content) > 0 {
+						cancel()
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+			}()
+			_, err := scanAlpine(t, tc.end(ctx), config)
+			tc.check(t, err)
+
+			content, err := os.ReadFile(started)
+			require.NoError(t, err)
+			pid, err := strconv.Atoi(strings.TrimSpace(string(content)))
+			require.NoError(t, err)
+			require.Eventually(t, func() bool { return syscall.Kill(pid, 0) != nil }, 10*time.Second, 10*time.Millisecond)
+		})
 	}
+}
 
-	config.Timeout = time.Second
+func TestScanTimeout(t *testing.T) {
+	config, dir := fakeCLI(t, fakesnyk.CLIClean)
+	config.Timeout = time.Nanosecond
 	_, err := scanAlpine(t, t.Context(), config)
-	assertScanError(t, err, "the Snyk CLI did not finish within the time limit of the scan", false)
-	requireChildStopped()
-
-	config.Timeout = time.Minute
-	ctx, cancel := context.WithCancel(t.Context())
-	go func() {
-		for ctx.Err() == nil {
-			if content, _ := os.ReadFile(started); len(content) > 0 {
-				cancel()
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-	}()
-	_, err = scanAlpine(t, ctx, config)
-	assert.Equal(t, context.Canceled, err)
-	requireChildStopped()
+	assertScanError(t, err, "the registry did not deliver the image within the time limit of the scan", true)
+	assert.NoFileExists(t, filepath.Join(dir, "args"), "the CLI ran")
 }

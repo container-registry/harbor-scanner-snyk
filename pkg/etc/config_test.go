@@ -191,6 +191,7 @@ func TestGetConfig_Errors(t *testing.T) {
 		{"zero image size", "SCANNER_SNYK_MAX_IMAGE_SIZE", "0", "SCANNER_SNYK_MAX_IMAGE_SIZE must be at least 1, got 0"},
 		{"API without TLS", "SCANNER_SNYK_API_URL", "http://api.example.com", "SCANNER_SNYK_API_URL must start with https://"},
 		{"API without scheme", "SCANNER_SNYK_API_URL", "api.example.com", "SCANNER_SNYK_API_URL must be a URL"},
+		{"API without host", "SCANNER_SNYK_API_URL", "https://:443", "SCANNER_SNYK_API_URL must be a URL"},
 		{"API with credentials", "SCANNER_SNYK_API_URL", "https://a:b@api.example.com", "SCANNER_SNYK_API_URL must be a URL"},
 		{"zero concurrency", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "0", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got 0"},
 		{"negative concurrency", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "-1", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got -1"},
