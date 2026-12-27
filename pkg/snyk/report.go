@@ -71,6 +71,10 @@ func (r *Result) Report(artifact harbor.Artifact, scanner harbor.Scanner, genera
 		if project.PackageManager == "" {
 			return harbor.ScanReport{}, incomplete(errors.New("a project without a package manager"))
 		}
+		// ParseResult always sets the list, also for a project without findings.
+		if project.Vulnerabilities == nil {
+			return harbor.ScanReport{}, incomplete(errors.New("a project without a list of vulnerabilities"))
+		}
 		for _, raw := range project.Vulnerabilities {
 			var f finding
 			if err := json.Unmarshal(raw, &f); err != nil {

@@ -1,6 +1,7 @@
 package snyk
 
 import (
+	"encoding/json"
 	"os/exec"
 	"strings"
 	"testing"
@@ -49,16 +50,18 @@ func TestReportOfInvalidResult(t *testing.T) {
 		return result
 	}
 	for name, result := range map[string]*Result{
-		"nil":                nil,
-		"zero":               {},
-		"zero application":   {Project: Project{PackageManager: "apk"}, Applications: []Project{{}}},
-		"finding is null":    fromFinding(`null`),
-		"finding is a text":  fromFinding(`"SNYK-2"`),
-		"finding is empty":   fromFinding(`{}`),
-		"no id":              fromFinding(`{"name":"a","version":"1","severity":"high"}`),
-		"no id, but a CVE":   fromFinding(`{"name":"a","version":"1","identifiers":{"CVE":["CVE-1"]}}`),
-		"no package":         fromFinding(`{"id":"SNYK-2","version":"1","severity":"high"}`),
-		"severity, not text": fromFinding(`{"id":"SNYK-2","name":"a","version":"1","severity":3}`),
+		"nil":                 nil,
+		"zero":                {},
+		"zero application":    {Project: Project{PackageManager: "apk"}, Applications: []Project{{}}},
+		"no list":             {Project: Project{PackageManager: "apk"}},
+		"no application list": {Project: Project{PackageManager: "apk", Vulnerabilities: []json.RawMessage{}}, Applications: []Project{{PackageManager: "npm"}}},
+		"finding is null":     fromFinding(`null`),
+		"finding is a text":   fromFinding(`"SNYK-2"`),
+		"finding is empty":    fromFinding(`{}`),
+		"no id":               fromFinding(`{"name":"a","version":"1","severity":"high"}`),
+		"no id, but a CVE":    fromFinding(`{"name":"a","version":"1","identifiers":{"CVE":["CVE-1"]}}`),
+		"no package":          fromFinding(`{"id":"SNYK-2","version":"1","severity":"high"}`),
+		"severity, not text":  fromFinding(`{"id":"SNYK-2","name":"a","version":"1","severity":3}`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := result.Report(testArtifact, testScanner, testTime)
