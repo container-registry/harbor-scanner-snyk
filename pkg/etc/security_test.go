@@ -118,3 +118,24 @@ func TestConfig_NeverPrintsSecrets(t *testing.T) {
 	}
 	assert.Equal(t, 3, strings.Count(string(encoded), `"[redacted]"`))
 }
+
+func TestSnykToken(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "marker")
+	for content, expected := range map[string]string{
+		"token\n": "", "\n": "is empty", "two words": "printable ASCII", "token\n\n": "printable ASCII",
+	} {
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+		token, err := Snyk{TokenFile: path}.Token()
+		if expected == "" {
+			require.NoError(t, err)
+			assert.Equal(t, "token", string(token))
+			continue
+		}
+		require.ErrorContains(t, err, expected)
+	}
+	_, err := Snyk{TokenFile: path + "-missing"}.Token()
+	require.ErrorContains(t, err, "SCANNER_SNYK_TOKEN_FILE")
+	assert.NotContains(t, err.Error(), "marker")
+	_, err = Snyk{}.Token()
+	require.ErrorContains(t, err, "set SCANNER_SNYK_TOKEN_FILE")
+}

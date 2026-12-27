@@ -40,6 +40,12 @@ type Snyk struct {
 	Timeout time.Duration `env:"SCANNER_SNYK_TIMEOUT" envDefault:"5m"`
 	// MaxImageSize is the limit for an image with unpacked layers, in bytes.
 	MaxImageSize int64 `env:"SCANNER_SNYK_MAX_IMAGE_SIZE" envDefault:"10737418240"`
+	// CLI is the name of the Snyk CLI in PATH, or its full path.
+	CLI string `env:"SCANNER_SNYK_CLI" envDefault:"snyk"`
+	// TokenFile has the token for Snyk; see Token.
+	TokenFile string `env:"SCANNER_SNYK_TOKEN_FILE"`
+	// APIURL is the Snyk API of a region. Without it, the CLI uses its own default.
+	APIURL string `env:"SCANNER_SNYK_API_URL"`
 }
 
 // API configures the HTTP server.
@@ -111,6 +117,9 @@ func GetConfig() (Config, error) {
 	}
 	if cfg.Snyk.MaxImageSize < 1 {
 		return cfg, fmt.Errorf("SCANNER_SNYK_MAX_IMAGE_SIZE must be at least 1, got %d", cfg.Snyk.MaxImageSize)
+	}
+	if err := cfg.Snyk.checkAPIURL(); err != nil {
+		return cfg, err
 	}
 	if cfg.JobQueue.WorkerConcurrency < 1 {
 		return cfg, fmt.Errorf("SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got %d", cfg.JobQueue.WorkerConcurrency)

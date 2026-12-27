@@ -8,6 +8,8 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 
@@ -62,14 +64,54 @@ func (a *APIAuth) load() error {
 		a.APIKey = Secret(content)
 	}
 
-	// Other characters do not survive the trip in an HTTP header.
-	if strings.ContainsFunc(string(a.APIKey), func(r rune) bool { return r <= ' ' || r > '~' }) {
-		return fmt.Errorf("%s must hold only printable ASCII characters without spaces", source)
+	if err := checkPrintable(source, string(a.APIKey)); err != nil {
+		return err
 	}
 	if len(a.APIKey) < minAPIKeyLength {
 		return fmt.Errorf("%s must hold at least %d characters, got %d", source, minAPIKeyLength, len(a.APIKey))
 	}
 	return nil
+}
+
+// checkPrintable refuses characters that do not survive the trip in an HTTP header.
+func checkPrintable(source, value string) error {
+	if strings.ContainsFunc(value, func(r rune) bool { return r <= ' ' || r > '~' }) {
+		return fmt.Errorf("%s must hold only printable ASCII characters without spaces", source)
+	}
+	return nil
+}
+
+// Token reads the token for Snyk from its file. Call it for each scan, so that a new
+// token needs no restart. The error has neither the token nor the path.
+func (s Snyk) Token() (Secret, error) {
+	const source = "SCANNER_SNYK_TOKEN_FILE"
+	if s.TokenFile == "" {
+		return "", errors.New("no Snyk token: set " + source + " to a file with the token")
+	}
+	token, err := readKeyFile(source, s.TokenFile)
+	if err != nil {
+		return "", err
+	}
+	if token == "" {
+		return "", errors.New("the file named by " + source + " is empty")
+	}
+	return Secret(token), checkPrintable(source, token)
+}
+
+// checkAPIURL accepts plain HTTP only on this machine, because the token is sent to
+// the URL. The errors do not quote it.
+func (s Snyk) checkAPIURL() error {
+	if s.APIURL == "" {
+		return nil
+	}
+	parsed, err := url.Parse(s.APIURL)
+	if err != nil || parsed.Hostname() == "" || parsed.User != nil || strings.ContainsAny(s.APIURL, "?#") {
+		return errors.New("SCANNER_SNYK_API_URL must be a URL without credentials and query, for example https://api.eu.snyk.io")
+	}
+	if ip, err := netip.ParseAddr(parsed.Hostname()); parsed.Scheme == "https" || parsed.Scheme == "http" && err == nil && ip.IsLoopback() {
+		return nil
+	}
+	return errors.New("SCANNER_SNYK_API_URL must start with https://")
 }
 
 // Registry configures which registries a scan request may name.
