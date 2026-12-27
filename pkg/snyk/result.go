@@ -1,5 +1,5 @@
-// Package snyk decides whether the output of the Snyk CLI can become a report, and
-// makes the report.
+// Package snyk gets the image for the Snyk CLI, decides whether the output of the CLI
+// can become a report, and makes the report.
 package snyk
 
 import (
@@ -12,6 +12,9 @@ import (
 type ScanError struct {
 	Reason string // shown to the users of Harbor
 	Err    error  // only for the log, can be nil
+	// Temporary means that another attempt can help and that this one used up no
+	// test of the Snyk plan.
+	Temporary bool
 }
 
 func (e *ScanError) Error() string {
@@ -26,8 +29,8 @@ func (e *ScanError) Unwrap() error { return e.Err }
 // UserReason makes the reason the one that the queue shows; see queue.UserError.
 func (e *ScanError) UserReason() string { return e.Reason }
 
-// Retryable is false: another attempt uses up another test of the Snyk plan.
-func (e *ScanError) Retryable() bool { return false }
+// Retryable makes the queue try again after a temporary error; see queue.Scanner.
+func (e *ScanError) Retryable() bool { return e.Temporary }
 
 // Project is the result for the OS packages or for one application.
 type Project struct {
@@ -76,9 +79,9 @@ func ParseResult(output []byte, os OS) (*Result, error) {
 	case os == noDistribution && base.PackageManager != "linux":
 		return nil, unknownOS()
 	case os == noDistribution && len(raw.Applications) == 0:
-		return nil, &ScanError{"Snyk has no data for this kind of image", nil}
+		return nil, &ScanError{Reason: "Snyk has no data for this kind of image"}
 	case os != noDistribution && !slices.Contains([]string{"apk", "deb", "rpm"}, base.PackageManager):
-		return nil, &ScanError{"Snyk found no operating system packages in the image", nil}
+		return nil, &ScanError{Reason: "Snyk found no operating system packages in the image"}
 	}
 	result := &Result{Project: base}
 	for _, app := range raw.Applications {
@@ -94,7 +97,7 @@ func ParseResult(output []byte, os OS) (*Result, error) {
 func (p project) check() (Project, error) {
 	switch {
 	case p.Error != nil:
-		return Project{}, &ScanError{"the Snyk CLI reported an error", nil}
+		return Project{}, &ScanError{Reason: "the Snyk CLI reported an error"}
 	case p.OK == nil, p.Vulnerabilities == nil, p.PackageManager == "":
 		return Project{}, incomplete(errors.New("a key is missing"))
 	case !*p.OK && len(*p.Vulnerabilities) == 0:
@@ -104,9 +107,9 @@ func (p project) check() (Project, error) {
 }
 
 func unknownOS() error {
-	return &ScanError{"the Linux distribution of the image is not known", nil}
+	return &ScanError{Reason: "the Linux distribution of the image is not known"}
 }
 
 func incomplete(err error) error {
-	return &ScanError{"the Snyk CLI did not return a complete result", err}
+	return &ScanError{Reason: "the Snyk CLI did not return a complete result", Err: err}
 }

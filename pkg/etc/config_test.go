@@ -42,7 +42,7 @@ func defaultConfig(apiKeyFile, encryptionKeyFile string) Config {
 			Auth:           APIAuth{APIKey: testAPIKey, APIKeyFile: apiKeyFile},
 		},
 		Registry: Registry{AllowedURLs: []string{"https://harbor.example.com:443"}},
-		Snyk:     Snyk{Timeout: 5 * time.Minute},
+		Snyk:     Snyk{Timeout: 5 * time.Minute, MaxImageSize: 10 << 30},
 		RedisStore: RedisStore{
 			Namespace:  "harbor.scanner.snyk:data-store",
 			ScanJobTTL: 10*time.Minute + 3*time.Second,
@@ -106,7 +106,8 @@ func TestGetConfig_OverridesEveryOption(t *testing.T) {
 		"SCANNER_API_AUTH_API_KEY_FILE": "",
 		"SCANNER_REGISTRY_ALLOWED_URLS": "http://core:8080,https://harbor.example.com",
 
-		"SCANNER_SNYK_TIMEOUT": "15m30s",
+		"SCANNER_SNYK_TIMEOUT":        "15m30s",
+		"SCANNER_SNYK_MAX_IMAGE_SIZE": "5368709120",
 
 		"SCANNER_STORE_REDIS_NAMESPACE":        "store.ns",
 		"SCANNER_STORE_REDIS_SCAN_JOB_TTL":     "2h45m15s",
@@ -137,7 +138,7 @@ func TestGetConfig_OverridesEveryOption(t *testing.T) {
 			Auth:           APIAuth{APIKey: testAPIKey},
 		},
 		Registry:        Registry{AllowedURLs: []string{"http://core:8080", "https://harbor.example.com:443"}},
-		Snyk:            Snyk{Timeout: 15*time.Minute + 30*time.Second},
+		Snyk:            Snyk{Timeout: 15*time.Minute + 30*time.Second, MaxImageSize: 5 << 30},
 		RedisStore:      RedisStore{Namespace: "store.ns", ScanJobTTL: 2*time.Hour + 45*time.Minute + 15*time.Second},
 		StoreEncryption: StoreEncryption{KeyFile: encryptionKeyFile, Key: testEncryptionKey},
 		JobQueue:        JobQueue{Namespace: "job-queue.ns", WorkerConcurrency: 4},
@@ -181,6 +182,7 @@ func TestGetConfig_Errors(t *testing.T) {
 		{"negative timeout", "SCANNER_SNYK_TIMEOUT", "-2s", "SCANNER_SNYK_TIMEOUT must be in (0, 24h0m0s], got -2s"},
 		{"timeout over the limit", "SCANNER_SNYK_TIMEOUT", "25h", "SCANNER_SNYK_TIMEOUT must be in (0, 24h0m0s], got 25h0m0s"},
 		{"timeout without unit", "SCANNER_SNYK_TIMEOUT", "300", `SCANNER_SNYK_TIMEOUT: unable to parse duration: time: missing unit in duration "300"`},
+		{"zero image size", "SCANNER_SNYK_MAX_IMAGE_SIZE", "0", "SCANNER_SNYK_MAX_IMAGE_SIZE must be at least 1, got 0"},
 		{"zero concurrency", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "0", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got 0"},
 		{"negative concurrency", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "-1", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got -1"},
 		{"concurrency is not a number", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "many", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY: "},

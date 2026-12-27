@@ -38,6 +38,8 @@ type Config struct {
 type Snyk struct {
 	// Timeout is the limit for one scan.
 	Timeout time.Duration `env:"SCANNER_SNYK_TIMEOUT" envDefault:"5m"`
+	// MaxImageSize is the limit for an image with unpacked layers, in bytes.
+	MaxImageSize int64 `env:"SCANNER_SNYK_MAX_IMAGE_SIZE" envDefault:"10737418240"`
 }
 
 // API configures the HTTP server.
@@ -106,6 +108,9 @@ func GetConfig() (Config, error) {
 
 	if cfg.Snyk.Timeout <= 0 || cfg.Snyk.Timeout > maxSnykTimeout {
 		return cfg, fmt.Errorf("SCANNER_SNYK_TIMEOUT must be in (0, %s], got %s", maxSnykTimeout, cfg.Snyk.Timeout)
+	}
+	if cfg.Snyk.MaxImageSize < 1 {
+		return cfg, fmt.Errorf("SCANNER_SNYK_MAX_IMAGE_SIZE must be at least 1, got %d", cfg.Snyk.MaxImageSize)
 	}
 	if cfg.JobQueue.WorkerConcurrency < 1 {
 		return cfg, fmt.Errorf("SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got %d", cfg.JobQueue.WorkerConcurrency)
