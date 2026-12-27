@@ -73,6 +73,11 @@ func TestNewClient_RenamesOnlyTheTimeoutOption(t *testing.T) {
 		"?idle_timeout_seconds=30":         30 * time.Second,
 		"?idle_timeout=20&read_timeout=9s": 20 * time.Second,
 		"?read_timeout=9s&idle_timeout_seconds=30s": 30 * time.Second,
+		// The last value counts, whichever way it is spelled.
+		"?idle_timeout_seconds=30&idle_timeout=20":                20 * time.Second,
+		"?idle_timeout=20&idle_timeout_seconds=30":                30 * time.Second,
+		"?idle_timeout_seconds=30&db=2&idle_timeout=20":           20 * time.Second,
+		"?idle%5Ftimeout_seconds=30&client_name=a%26idle_timeout": 30 * time.Second,
 	} {
 		options := newTestClient(t, etc.RedisPool{
 			URL: etc.Secret("redis://" + credentials + "@127.0.0.1:6379/2" + query), IdleTimeout: time.Minute,
