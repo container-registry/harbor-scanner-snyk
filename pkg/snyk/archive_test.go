@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/empty"
@@ -64,15 +66,11 @@ func archiveFile(t *testing.T) *os.File {
 
 func TestWriteArchive(t *testing.T) {
 	first, second := testLayer(t, "etc/os-release", "ID=alpine\n"), testLayer(t, "a", strings.Repeat("a", 5000))
-	image, err := mutate.ConfigFile(testImage(t, first, second, first, second), &v1.ConfigFile{
-		Architecture: "arm64", Variant: "v8", OS: "linux", Author: "marker", Container: "marker", DockerVersion: "marker",
-		Config: v1.Config{
-			Env: []string{"MARKER=marker"}, Labels: map[string]string{"marker": "marker"}, User: "marker",
-			Entrypoint: []string{"/marker"}, Cmd: []string{"marker"}, WorkingDir: "/marker", Volumes: map[string]struct{}{"/marker": {}},
-		},
-		History: []v1.History{{CreatedBy: "RUN marker"}},
-		RootFS:  v1.RootFS{Type: "layers", DiffIDs: diffIDs(t, first, second, first, second)},
-	})
+	var source v1.ConfigFile
+	fill(t, reflect.ValueOf(&source).Elem())
+	source.Architecture, source.Variant, source.OS = "arm64", "v8", "linux"
+	source.RootFS = v1.RootFS{Type: "layers", DiffIDs: diffIDs(t, first, second, first, second)}
+	image, err := mutate.ConfigFile(testImage(t, first, second, first, second), &source)
 	require.NoError(t, err)
 	file := archiveFile(t)
 	require.NoError(t, writeArchive(file, image, maxSize))
@@ -109,6 +107,43 @@ func TestWriteArchive(t *testing.T) {
 	require.NoError(t, validate.Image(archived))
 }
 
+// fill gives a value to each field of a configuration, also to those that a later
+// version of the library adds.
+func fill(t *testing.T, v reflect.Value) {
+	t.Helper()
+	if v.Type() == reflect.TypeFor[time.Time]() {
+		v.Set(reflect.ValueOf(time.Unix(1, 0)))
+		return
+	}
+	switch v.Kind() {
+	case reflect.String:
+		v.SetString("marker")
+	case reflect.Bool:
+		v.SetBool(true)
+	case reflect.Int, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Struct:
+		for i := range v.NumField() {
+			fill(t, v.Field(i))
+		}
+	case reflect.Pointer:
+		v.Set(reflect.New(v.Type().Elem()))
+		fill(t, v.Elem())
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		fill(t, v.Index(0))
+	case reflect.Map:
+		key := reflect.New(v.Type().Key()).Elem()
+		value := reflect.New(v.Type().Elem()).Elem()
+		fill(t, key)
+		fill(t, value)
+		v.Set(reflect.MakeMap(v.Type()))
+		v.SetMapIndex(key, value)
+	default:
+		require.Fail(t, "no value for the type "+v.Type().String())
+	}
+}
+
 func diffIDs(t *testing.T, layers ...v1.Layer) []v1.Hash {
 	t.Helper()
 	var ids []v1.Hash
@@ -138,6 +173,17 @@ func TestWriteArchiveLimit(t *testing.T) {
 		require.NoError(t, err)
 		assert.LessOrEqual(t, info.Size(), limit+tarBlock+1)
 	}
+}
+
+// The archive has a repeated layer only once, so the limit counts it once.
+func TestWriteArchiveLimitWithRepeatedLayer(t *testing.T) {
+	layer := testLayer(t, "a", strings.Repeat("a", 5000))
+	image := testImage(t, layer, layer)
+	file := archiveFile(t)
+	require.NoError(t, writeArchive(file, image, maxSize))
+	info, err := file.Stat()
+	require.NoError(t, err)
+	require.NoError(t, writeArchive(archiveFile(t), image, info.Size()))
 }
 
 // A size of 8 GiB does not fit in the number format of the first tar files.

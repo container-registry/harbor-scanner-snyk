@@ -7,7 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
+	"slices"
 
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 )
@@ -42,7 +44,7 @@ func writeArchive(file *os.File, image v1.Image, maxSize int64) error {
 	if err != nil {
 		return err
 	}
-	a := &archive{file: file, maxSize: maxSize}
+	a := &archive{file: file, maxSize: maxSize, layers: map[v1.Hash]string{}}
 	config := archiveConfig{
 		Architecture: source.Architecture, Variant: source.Variant, OS: source.OS,
 		RootFS: v1.RootFS{Type: "layers", DiffIDs: []v1.Hash{}},
@@ -86,12 +88,20 @@ const tarBlock = 512
 type archive struct {
 	file          *os.File
 	size, maxSize int64
-	layers        map[string]bool
+	// layers has the hash of each unpacked layer by the digest of the packed one.
+	layers map[v1.Hash]string
 }
 
 // addLayer adds the unpacked layer, if it is not there yet, and returns the hex form
 // of its SHA-256.
 func (a *archive) addLayer(layer v1.Layer) (string, error) {
+	digest, err := layer.Digest()
+	if err != nil {
+		return "", err
+	}
+	if diffID, ok := a.layers[digest]; ok {
+		return diffID, nil
+	}
 	content, err := layer.Uncompressed()
 	if err != nil {
 		return "", err
@@ -103,13 +113,11 @@ func (a *archive) addLayer(layer v1.Layer) (string, error) {
 		return "", err
 	}
 	diffID := hex.EncodeToString(hash.Sum(nil))
-	if a.layers[diffID] {
-		return diffID, nil // The next file overwrites it.
+	known := slices.Contains(slices.Collect(maps.Values(a.layers)), diffID)
+	a.layers[digest] = diffID
+	if known {
+		return diffID, nil // Only the packing differs. The next file overwrites it.
 	}
-	if a.layers == nil {
-		a.layers = map[string]bool{}
-	}
-	a.layers[diffID] = true
 	return diffID, a.finish(layerName(diffID), size)
 }
 
