@@ -46,17 +46,17 @@ var osData = regexp.MustCompile(`^/(etc/(os-release|lsb-release|debian_version|(
 // no vulnerabilities whatever packages the image contains.
 func ReadOS(rootfs io.Reader) (OS, error) {
 	var etc, usrLib string
-	hasOSData := false
+	hasOSData, hardLink := false, false
 	for tr := tar.NewReader(rootfs); ; {
 		header, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return OS{}, &ScanError{"the files of the image cannot be read", err}
+			return OS{}, &ScanError{Reason: "the files of the image cannot be read", Err: err}
 		}
 		if slices.Contains(strings.Split(header.Name, "/"), "..") {
-			return OS{}, &ScanError{"the image has a file name with a parent directory in it", nil}
+			return OS{}, &ScanError{Reason: "the image has a file name with a parent directory in it"}
 		}
 		name := path.Clean("/" + header.Name)
 		hasOSData = hasOSData || osData.MatchString(name)
@@ -67,15 +67,16 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 		case "/usr/lib/os-release":
 			target = &usrLib
 		}
+		hardLink = hardLink || target != nil && header.Typeflag == tar.TypeLink
 		if target == nil || header.Typeflag != tar.TypeReg {
 			continue // a link in /etc leads to the file in /usr/lib
 		}
 		if header.Size > maxOSRelease {
-			return OS{}, &ScanError{"the os-release file of the image is too large", nil}
+			return OS{}, &ScanError{Reason: "the os-release file of the image is too large"}
 		}
 		content, err := io.ReadAll(tr)
 		if err != nil {
-			return OS{}, &ScanError{"the files of the image cannot be read", err}
+			return OS{}, &ScanError{Reason: "the files of the image cannot be read", Err: err}
 		}
 		*target = string(content)
 	}
@@ -87,9 +88,13 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 	if content == "" {
 		content = usrLib
 	}
+	if content == "" && hardLink {
+		return OS{}, &ScanError{Reason: "the adapter does not support the layout of the image: " +
+			"its operating system files are hard links, as in images based on ostree"}
+	}
 	id := value(idLine, content)
 	if id == "" {
-		return OS{}, &ScanError{"the image does not say which Linux distribution it is, so Snyk cannot find its vulnerabilities", nil}
+		return OS{}, &ScanError{Reason: "the image does not say which Linux distribution it is, so Snyk cannot find its vulnerabilities"}
 	}
 	version := value(versionLine, content)
 	if version == "" {
@@ -97,7 +102,7 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 	}
 	found := OS{id: id, version: version}
 	if !supported(id, version) {
-		return OS{}, &ScanError{fmt.Sprintf("Snyk does not support the Linux distribution of the image, %.100q", found), nil}
+		return OS{}, &ScanError{Reason: fmt.Sprintf("Snyk does not support the Linux distribution of the image, %.100q", found)}
 	}
 	return found, nil
 }

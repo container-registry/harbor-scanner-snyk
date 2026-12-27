@@ -131,3 +131,35 @@ func TestSupported(t *testing.T) {
 		assert.Equal(t, tc.want, supported(tc.id, tc.version), "%s %s", tc.id, tc.version)
 	}
 }
+
+// ostreeFiles is how an image made from an ostree commit has its os-release: a hard
+// link to the entry before it, which has the content.
+func ostreeFiles(content string) []tar.Header {
+	const object = "sysroot/ostree/repo/objects/ab/cdef.file"
+	return []tar.Header{
+		{Name: "etc/os-release", Typeflag: tar.TypeSymlink, Linkname: "../usr/lib/os-release"},
+		file(object, content),
+		{Name: "usr/lib/os-release", Typeflag: tar.TypeLink, Linkname: object},
+	}
+}
+
+func TestReadOSHardLink(t *testing.T) {
+	const content = "ID=centos\nVERSION_ID=9\n"
+	want := "the adapter does not support the layout of the image: its operating system files are hard links, as in images based on ostree"
+	for name, files := range map[string][]tar.Header{
+		"usr/lib":        ostreeFiles(content),
+		"usr/lib, alone": ostreeFiles(content)[1:],
+		"etc":            {file("object", content), {Name: "etc/os-release", Typeflag: tar.TypeLink, Linkname: "object"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := ReadOS(bytes.NewReader(rootfs(t, files...)))
+			assert.Zero(t, got)
+			assertScanError(t, err, want, false)
+		})
+	}
+	t.Run("another file has the content", func(t *testing.T) {
+		got, err := ReadOS(bytes.NewReader(rootfs(t, append(ostreeFiles(content), file("etc/os-release", content))...)))
+		require.NoError(t, err)
+		assert.Equal(t, "centos 9", got.String())
+	})
+}

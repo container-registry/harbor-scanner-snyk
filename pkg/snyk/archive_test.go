@@ -28,7 +28,11 @@ const maxSize = 1 << 20
 // testLayer returns a gzip layer with the given names and contents.
 func testLayer(t *testing.T, namesAndContents ...string) v1.Layer {
 	t.Helper()
-	content := tarFile(t, namesAndContents...)
+	return layerOf(t, tarFile(t, namesAndContents...))
+}
+
+func layerOf(t *testing.T, content []byte) v1.Layer {
+	t.Helper()
 	layer, err := tarball.LayerFromOpener(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(content)), nil },
 		tarball.WithMediaType(types.OCILayer))
 	require.NoError(t, err)
