@@ -46,6 +46,7 @@ LABEL org.opencontainers.image.title="harbor-scanner-snyk" \
       org.opencontainers.image.vendor="8gears AG"
 
 COPY --from=builder /out/app /app
+COPY LICENSE NOTICE /usr/share/licenses/harbor-scanner-snyk/
 
 # The distroless nonroot tag already runs as 65532. Stated explicitly so it
 # survives a base image change.

@@ -424,6 +424,7 @@ tasks:
         vars: {GOOS: darwin, GOARCH: arm64}
       - task: _release-asset
         vars: {GOOS: windows, GOARCH: amd64, EXT: .exe}
+      - cp LICENSE NOTICE "{{.RELEASE_DIST}}/"
       - task: release-checksums
 
   release-checksums:

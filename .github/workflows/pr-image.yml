@@ -73,6 +73,8 @@ jobs:
             ^pkg/
             ^go\.(mod|sum)$
             ^Dockerfile$
+            ^LICENSE$
+            ^NOTICE$
             ^versions\.env$
             ^\.github/workflows/pr-image\.yml$
         run: |
