@@ -1,4 +1,5 @@
-// Package snyk decides whether the output of the Snyk CLI can become a report.
+// Package snyk decides whether the output of the Snyk CLI can become a report, and
+// makes the report.
 package snyk
 
 import (
