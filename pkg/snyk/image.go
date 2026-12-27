@@ -157,13 +157,15 @@ func findImage(ctx context.Context, request harbor.ScanRequest) (v1.Image, error
 	return image, nil
 }
 
-// oneScheme refuses to call the registry with another scheme than the one of the
-// request. The library tries both for a registry with a private address.
+// oneScheme refuses plain HTTP to every host if the URL of the registry has https: a
+// redirect or the address for the token can name another server, and the library sends
+// the credentials there. It also refuses https to a registry with http, because the
+// library tries both schemes. Other servers can have https then.
 type oneScheme struct{ host, scheme string }
 
 func (o oneScheme) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Host == o.host && r.URL.Scheme != o.scheme {
-		return nil, fmt.Errorf("the registry must be called with %s", o.scheme)
+	if r.URL.Scheme != o.scheme && (o.scheme == "https" || r.URL.Host == o.host) {
+		return nil, fmt.Errorf("a request with %s for a registry with %s", r.URL.Scheme, o.scheme)
 	}
 	return remote.DefaultTransport.RoundTrip(r)
 }
