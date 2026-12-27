@@ -104,6 +104,9 @@ func (i *Image) pull(ctx context.Context, request harbor.ScanRequest, maxSize in
 	return nil
 }
 
+// maxConfig bounds the configuration of an image, which is kept in memory.
+const maxConfig = 8 << 20
+
 // findImage returns the image with the digest of the request. Its layers are not
 // read yet.
 func findImage(ctx context.Context, request harbor.ScanRequest) (v1.Image, error) {
@@ -140,6 +143,10 @@ func findImage(ctx context.Context, request harbor.ScanRequest) (v1.Image, error
 	}
 	if !manifest.Config.MediaType.IsConfig() {
 		return nil, notAnImage()
+	}
+	// The library reads no more than this size, but has no limit for a negative one.
+	if manifest.Config.Size < 0 || manifest.Config.Size > maxConfig {
+		return nil, &ScanError{Reason: "the configuration of the image is too large"}
 	}
 	for _, layer := range manifest.Layers {
 		// The author of the image chooses the URLs, so they must not be called.
