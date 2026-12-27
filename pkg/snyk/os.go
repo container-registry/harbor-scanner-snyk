@@ -46,7 +46,7 @@ var osData = regexp.MustCompile(`^/(etc/(os-release|lsb-release|debian_version|(
 // no vulnerabilities whatever packages the image contains.
 func ReadOS(rootfs io.Reader) (OS, error) {
 	var etc, usrLib string
-	hasOSData := false
+	hasOSData, hardLink := false, false
 	for tr := tar.NewReader(rootfs); ; {
 		header, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -67,6 +67,7 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 		case "/usr/lib/os-release":
 			target = &usrLib
 		}
+		hardLink = hardLink || target != nil && header.Typeflag == tar.TypeLink
 		if target == nil || header.Typeflag != tar.TypeReg {
 			continue // a link in /etc leads to the file in /usr/lib
 		}
@@ -86,6 +87,10 @@ func ReadOS(rootfs io.Reader) (OS, error) {
 	content := etc
 	if content == "" {
 		content = usrLib
+	}
+	if content == "" && hardLink {
+		return OS{}, &ScanError{Reason: "the adapter does not support the layout of the image: " +
+			"its operating system files are hard links, as in images based on ostree"}
 	}
 	id := value(idLine, content)
 	if id == "" {

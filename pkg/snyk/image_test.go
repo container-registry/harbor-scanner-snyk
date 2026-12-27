@@ -156,6 +156,10 @@ func TestPullImageErrors(t *testing.T) {
 		},
 		"too large":                {maxSize: 1500, reason: "the image is larger than the adapter allows"},
 		"unsupported distribution": {artifact: testImage(t, testLayer(t, "etc/os-release", "ID=marker\n")), reason: `Snyk does not support the Linux distribution of the image, "marker unstable"`},
+		"hard links of ostree": {
+			artifact: testImage(t, layerOf(t, rootfs(t, ostreeFiles("ID=centos\nVERSION_ID=9\n")...))),
+			reason:   "the adapter does not support the layout of the image: its operating system files are hard links, as in images based on ostree",
+		},
 		"layer is no tar file": {
 			artifact: testImage(t, static.NewLayer(bytes.Repeat([]byte("x"), 600), types.OCIUncompressedLayer),
 				testLayer(t, "etc/os-release", "ID=alpine\nVERSION_ID=3.19.1\n")),
