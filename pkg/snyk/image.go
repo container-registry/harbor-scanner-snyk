@@ -104,6 +104,9 @@ func (i *Image) pull(ctx context.Context, request harbor.ScanRequest, maxSize in
 	return nil
 }
 
+// maxConfig bounds the configuration of an image, which is kept in memory.
+const maxConfig = 8 << 20
+
 // findImage returns the image with the digest of the request. Its layers are not
 // read yet.
 func findImage(ctx context.Context, request harbor.ScanRequest) (v1.Image, error) {
@@ -141,6 +144,10 @@ func findImage(ctx context.Context, request harbor.ScanRequest) (v1.Image, error
 	if !manifest.Config.MediaType.IsConfig() {
 		return nil, notAnImage()
 	}
+	// The library reads no more than this size, but has no limit for a negative one.
+	if manifest.Config.Size < 0 || manifest.Config.Size > maxConfig {
+		return nil, &ScanError{Reason: "the configuration of the image is too large"}
+	}
 	for _, layer := range manifest.Layers {
 		// The author of the image chooses the URLs, so they must not be called.
 		if !layer.MediaType.IsLayer() || !layer.MediaType.IsDistributable() || len(layer.URLs) > 0 {
@@ -150,13 +157,15 @@ func findImage(ctx context.Context, request harbor.ScanRequest) (v1.Image, error
 	return image, nil
 }
 
-// oneScheme refuses to call the registry with another scheme than the one of the
-// request. The library tries both for a registry with a private address.
+// oneScheme refuses plain HTTP to every host if the URL of the registry has https: a
+// redirect or the address for the token can name another server, and the library sends
+// the credentials there. It also refuses https to a registry with http, because the
+// library tries both schemes. Other servers can have https then.
 type oneScheme struct{ host, scheme string }
 
 func (o oneScheme) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Host == o.host && r.URL.Scheme != o.scheme {
-		return nil, fmt.Errorf("the registry must be called with %s", o.scheme)
+	if r.URL.Scheme != o.scheme && (o.scheme == "https" || r.URL.Host == o.host) {
+		return nil, fmt.Errorf("a request with %s for a registry with %s", r.URL.Scheme, o.scheme)
 	}
 	return remote.DefaultTransport.RoundTrip(r)
 }

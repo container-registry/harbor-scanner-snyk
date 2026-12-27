@@ -52,10 +52,13 @@ func serve(t *testing.T, artifact remote.Taggable, override func(http.ResponseWr
 	defer upload.Close()
 	target, err := name.NewTag(strings.TrimPrefix(upload.URL, "http://")+"/marker-project/marker-repo:marker-tag", name.Insecure)
 	require.NoError(t, err)
-	if index, ok := artifact.(v1.ImageIndex); ok {
-		require.NoError(t, remote.WriteIndex(target, index))
-	} else {
-		require.NoError(t, remote.Write(target, artifact.(v1.Image)))
+	switch artifact := artifact.(type) {
+	case v1.ImageIndex:
+		require.NoError(t, remote.WriteIndex(target, artifact))
+	case v1.Image:
+		require.NoError(t, remote.Write(target, artifact))
+	default:
+		require.NoError(t, remote.Put(target, artifact))
 	}
 	stored, err := remote.Get(target)
 	require.NoError(t, err)
@@ -184,6 +187,31 @@ func TestPullImageErrors(t *testing.T) {
 				assert.NotContains(t, err.Error(), secret)
 			}
 			requireNothingLeft(t)
+		})
+	}
+}
+
+// ociManifest is an artifact of which the registry has only the manifest.
+type ociManifest string
+
+func (m ociManifest) RawManifest() ([]byte, error)      { return []byte(m), nil }
+func (ociManifest) MediaType() (types.MediaType, error) { return types.OCIManifestSchema1, nil }
+
+// The configuration is kept in memory, so its size is checked before it is read.
+func TestPullImageLimitsConfiguration(t *testing.T) {
+	for _, size := range []string{"-1", "8388609", "1000000000000"} {
+		t.Run(size, func(t *testing.T) {
+			blobs := 0
+			request := serve(t, ociManifest(`{"schemaVersion":2,"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"sha256:`+
+				strings.Repeat("0", 64)+`","size":`+size+`},"layers":[]}`), func(_ http.ResponseWriter, r *http.Request) bool {
+				if strings.Contains(r.URL.Path, "/blobs/") {
+					blobs++
+				}
+				return false
+			})
+			_, err := PullImage(t.Context(), request, maxSize)
+			assertScanError(t, err, "the configuration of the image is too large", false)
+			assert.Zero(t, blobs)
 		})
 	}
 }
