@@ -1,13 +1,27 @@
 #!/bin/sh
 # A stand-in for the Snyk CLI. The name it is called by picks the behaviour.
 data=$(dirname "$(readlink "$0")") # CLI in cli.go makes one link with a full path
+dir=$(dirname "$0")
+printf '%s\n' "$@" > "$dir/args"
+env > "$dir/env"
+fail() { echo "{\"ok\":false,\"error\":\"$1\",\"path\":\"image.tar\"}"; exit "$2"; }
 case $(basename "$0") in
 clean) cat "$data/cli-clean.json" ;;
 findings) cat "$data/cli-findings.json"; exit 1 ;;
-error) echo '{"ok":false,"error":"made-up error","path":"image.tar"}'; exit 2 ;;
-unsupported) echo '{"ok":false,"error":"made-up error, nothing to test","path":"image.tar"}'; exit 3 ;;
+no-findings) cat "$data/cli-clean.json"; exit 1 ;;
+error) echo "made-up diagnostics with $SNYK_TOKEN" >&2; fail 'made-up error' 2 ;;
+result-error) cat "$data/cli-clean.json"; exit 2 ;;
+unsupported) fail 'made-up error, nothing to test' 3 ;;
+refused) fail 'Authentication failed. Please check the API token on https://snyk.test' 2 ;;
+limit) fail 'Failed to get vulns' 2 ;;
+server-error) fail 'Internal server error' 2 ;;
+no-answer) fail 'socket hang up' 2 ;;
+no-connection) fail 'connect ECONNREFUSED 127.0.0.1:1' 2 ;;
+timeout) exit 69 ;;
+killed) kill -9 $$ ;;
 cut-off) head -c 700 "$data/cli-clean.json" ;;
 hang) exec sleep 3600 ;;
+hang-child) sleep 3600 & echo $! > "$dir/child"; wait ;;
 huge) printf '{"ok":true,"vulnerabilities":["'; head -c 104857600 /dev/zero | tr '\0' x; printf '"]}' ;;
 *) echo "unknown mode $0" >&2; exit 64 ;;
 esac

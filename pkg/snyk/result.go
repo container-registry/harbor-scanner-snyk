@@ -1,4 +1,4 @@
-// Package snyk gets the image for the Snyk CLI, decides whether the output of the CLI
+// Package snyk gets the image for the Snyk CLI, runs the CLI, decides whether its output
 // can become a report, and makes the report.
 package snyk
 

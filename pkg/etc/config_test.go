@@ -42,7 +42,7 @@ func defaultConfig(apiKeyFile, encryptionKeyFile string) Config {
 			Auth:           APIAuth{APIKey: testAPIKey, APIKeyFile: apiKeyFile},
 		},
 		Registry: Registry{AllowedURLs: []string{"https://harbor.example.com:443"}},
-		Snyk:     Snyk{Timeout: 5 * time.Minute, MaxImageSize: 10 << 30},
+		Snyk:     Snyk{Timeout: 5 * time.Minute, MaxImageSize: 10 << 30, CLI: "snyk"},
 		RedisStore: RedisStore{
 			Namespace:  "harbor.scanner.snyk:data-store",
 			ScanJobTTL: 10*time.Minute + 3*time.Second,
@@ -108,6 +108,9 @@ func TestGetConfig_OverridesEveryOption(t *testing.T) {
 
 		"SCANNER_SNYK_TIMEOUT":        "15m30s",
 		"SCANNER_SNYK_MAX_IMAGE_SIZE": "5368709120",
+		"SCANNER_SNYK_CLI":            "/opt/snyk",
+		"SCANNER_SNYK_TOKEN_FILE":     "/run/snyk-token",
+		"SCANNER_SNYK_API_URL":        "https://api.eu.snyk.io",
 
 		"SCANNER_STORE_REDIS_NAMESPACE":        "store.ns",
 		"SCANNER_STORE_REDIS_SCAN_JOB_TTL":     "2h45m15s",
@@ -137,8 +140,11 @@ func TestGetConfig_OverridesEveryOption(t *testing.T) {
 			IdleTimeout:    3*time.Minute + 10*time.Second,
 			Auth:           APIAuth{APIKey: testAPIKey},
 		},
-		Registry:        Registry{AllowedURLs: []string{"http://core:8080", "https://harbor.example.com:443"}},
-		Snyk:            Snyk{Timeout: 15*time.Minute + 30*time.Second, MaxImageSize: 5 << 30},
+		Registry: Registry{AllowedURLs: []string{"http://core:8080", "https://harbor.example.com:443"}},
+		Snyk: Snyk{
+			Timeout: 15*time.Minute + 30*time.Second, MaxImageSize: 5 << 30,
+			CLI: "/opt/snyk", TokenFile: "/run/snyk-token", APIURL: "https://api.eu.snyk.io",
+		},
 		RedisStore:      RedisStore{Namespace: "store.ns", ScanJobTTL: 2*time.Hour + 45*time.Minute + 15*time.Second},
 		StoreEncryption: StoreEncryption{KeyFile: encryptionKeyFile, Key: testEncryptionKey},
 		JobQueue:        JobQueue{Namespace: "job-queue.ns", WorkerConcurrency: 4},
@@ -183,6 +189,9 @@ func TestGetConfig_Errors(t *testing.T) {
 		{"timeout over the limit", "SCANNER_SNYK_TIMEOUT", "25h", "SCANNER_SNYK_TIMEOUT must be in (0, 24h0m0s], got 25h0m0s"},
 		{"timeout without unit", "SCANNER_SNYK_TIMEOUT", "300", `SCANNER_SNYK_TIMEOUT: unable to parse duration: time: missing unit in duration "300"`},
 		{"zero image size", "SCANNER_SNYK_MAX_IMAGE_SIZE", "0", "SCANNER_SNYK_MAX_IMAGE_SIZE must be at least 1, got 0"},
+		{"API without TLS", "SCANNER_SNYK_API_URL", "http://api.example.com", "SCANNER_SNYK_API_URL must start with https://"},
+		{"API without scheme", "SCANNER_SNYK_API_URL", "api.example.com", "SCANNER_SNYK_API_URL must be a URL"},
+		{"API with credentials", "SCANNER_SNYK_API_URL", "https://a:b@api.example.com", "SCANNER_SNYK_API_URL must be a URL"},
 		{"zero concurrency", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "0", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got 0"},
 		{"negative concurrency", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "-1", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY must be at least 1, got -1"},
 		{"concurrency is not a number", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY", "many", "SCANNER_JOB_QUEUE_WORKER_CONCURRENCY: "},
