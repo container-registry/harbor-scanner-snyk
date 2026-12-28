@@ -120,6 +120,10 @@ func (e *StoreEncryption) load() error {
 	if err != nil || len(key) != encryptionKeyLength || base64.StdEncoding.EncodeToString(key) != content {
 		return fmt.Errorf("%s must hold the base64 form of exactly %d bytes, make one with: openssl rand -base64 32", source, encryptionKeyLength)
 	}
+	// The secret package takes such a key for a missing one and seals nothing.
+	if [encryptionKeyLength]byte(key) == [encryptionKeyLength]byte{} {
+		return fmt.Errorf("%s holds only zero bytes, make a key with: openssl rand -base64 32", source)
+	}
 	e.Key = Secret(key)
 	return nil
 }
